@@ -45,6 +45,9 @@ struct RunExport: Codable, Equatable {
     let periodEnd: Date?
     /// How many sites are in each group.
     let counts: [String: Int]
+    /// What the run tried since it was last started or carried on (`activityPage`'s `runCounts`): the page's "This run" row.
+    let countsThisRun: [String: Int]
+    let thisRunStarted: Date?
     /// The same groups over every run of this period, each site once (`AppModel.periodPage`): the page's "This period so far" row.
     let countsThisPeriod: [String: Int]
     let sites: [Site]
@@ -67,7 +70,8 @@ struct RunExport: Codable, Equatable {
     by an earlier run this period) and still to do ("notTried"). For each: its group and the line the page shows, its opt-out page, its latest attempts (outcome, detail, and what the page said),
     its latest search, and "screenshot", the picture in this archive of what the site showed at the end of an attempt (null when none was kept), with
     "screenshotTaken": an attempt given up before sending keeps no picture, so the one here can be from an earlier attempt.
-    "countsThisPeriod" is each group over every run of the period, each site once, as the page's "This period so far" row shows it.
+    "countsThisPeriod" is each group over every run of the period, each site once, as the page's "This period so far" row shows it; "countsThisRun" is
+    what the run tried since it was last started or carried on ("thisRunStarted"), the page's "This run" row, each part of the period's same count.
     "log" is what happened to the run as it went: when it started, paused and ended and why, when the app left the screen and came back, and each site's
     result with whether the app was on screen (and, for a site given up, the step it was on).
 
@@ -112,7 +116,8 @@ extension AppModel {
         let counts = Dictionary(grouping: rows, by: \.group.rawValue).mapValues(\.count)
         let export = RunExport(app: "Exnay", build: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", exported: now,
                                runStarted: autoSettings.runStarted, lastRun: autoSettings.lastOptOut, periodStart: period?.start, periodEnd: period?.end,
-                               counts: counts, countsThisPeriod: AppModel.groupCounts(thisPeriod ?? AppModel.periodPage(activityInputs(for: person, now: now))).reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }, sites: listed, pausedAt: autoSettings.pausedAt, pauseReason: autoSettings.pauseReason,
+                               counts: counts, countsThisRun: AppModel.activityPage(activityInputs(for: person, now: now)).runCounts.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value },
+                               thisRunStarted: autoSettings.thisRunStarted, countsThisPeriod: AppModel.groupCounts(thisPeriod ?? AppModel.periodPage(activityInputs(for: person, now: now))).reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }, sites: listed, pausedAt: autoSettings.pausedAt, pauseReason: autoSettings.pauseReason,
                                log: currentRunLog().since(autoSettings.runStarted))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

@@ -15204,6 +15204,29 @@
     }
    }
   },
+  "No run has sent these yet this period. Run now tries them, except a site waiting for the next full re-test.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Aucun passage ne les a encore envoyés pendant cette période. « Lancer maintenant » les essaie, sauf un site qui attend le prochain test complet."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ninguna ejecución los ha enviado aún en este período. «Ejecutar ahora» los intenta, salvo un sitio que espera la próxima prueba completa."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kein Durchlauf hat diese in diesem Zeitraum schon gesendet. „Jetzt starten“ versucht sie, außer einer Seite, die auf die nächste vollständige Prüfung wartet."
+     }
+    }
+   }
+  },
   "No run has tried it yet": {
    "extractionState": "manual",
    "localizations": {
@@ -16074,29 +16097,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "Hier ist nichts zu tun: Die Website hat keine Daten über Sie, speichert nur Daten über andere Personen, ist durch eine andere Anfrage abgedeckt, oder Sie haben sie zurückgestellt."
-     }
-    }
-   }
-  },
-  "Nothing to do on this page. These sites need a person for one step, usually a check, so they are in your semi-automated queue: we fill in each form, you clear the check and send.": {
-   "extractionState": "manual",
-   "localizations": {
-    "fr": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Rien à faire sur cette page. Ces sites demandent une personne pour une étape, souvent une vérification : ils sont donc dans votre file semi-automatique. Nous remplissons chaque formulaire, vous passez la vérification et envoyez."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Nada que hacer en esta página. Estos sitios necesitan a una persona para un paso, normalmente una verificación, así que están en tu cola semiautomática: rellenamos cada formulario, tú superas la verificación y lo envías."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Auf dieser Seite ist nichts zu tun. Diese Seiten brauchen für einen Schritt einen Menschen, meist eine Prüfung, deshalb sind sie in Ihrer halbautomatischen Warteschlange: Wir füllen jedes Formular aus, Sie bestehen die Prüfung und senden."
      }
     }
    }
@@ -24358,6 +24358,29 @@
     }
    }
   },
+  "The automatic run sent these this period. Nothing to do: the next period sends them again.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Le passage automatique les a envoyés pendant cette période. Rien à faire : la prochaine période les renvoie."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La ejecución automática los envió en este período. No hay nada que hacer: el próximo período los vuelve a enviar."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Der automatische Durchlauf hat diese in diesem Zeitraum gesendet. Nichts zu tun: Der nächste Zeitraum sendet sie erneut."
+     }
+    }
+   }
+  },
   "The biggest commitment is the indemnity clause, and it already applies to anyone who visits the site.": {
    "extractionState": "manual",
    "localizations": {
@@ -25688,6 +25711,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "Diese Websites haben kein Formular, keine Seite und keine E-Mail-Adresse, die wir nutzen können. Sie müssen nichts tun; wir suchen weiter, und sobald wir einen Weg finden, wird die Website zu einer Ihrer Aufgaben."
+     }
+    }
+   }
+  },
+  "These sites need a person for one step, usually a check, so they are in your semi-automated queue: we fill in each form, you clear the check and send.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ces sites demandent une personne pour une étape, souvent une vérification : ils sont donc dans votre file semi-automatique. Nous remplissons chaque formulaire, vous passez la vérification et envoyez."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Estos sitios necesitan a una persona para un paso, normalmente una verificación, así que están en tu cola semiautomática: rellenamos cada formulario, tú superas la verificación y lo envías."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Diese Seiten brauchen für einen Schritt einen Menschen, meist eine Prüfung, deshalb sind sie in Ihrer halbautomatischen Warteschlange: Wir füllen jedes Formular aus, Sie bestehen die Prüfung und senden."
      }
     }
    }
@@ -31070,6 +31116,52 @@
      "stringUnit": {
       "state": "translated",
       "value": "Sie versprechen, die Kosten der Website zu tragen. Eine weit gefasste „Freistellungs“-Klausel besagt, dass Sie die Website, ihre Werbepartner und Partner von jeder Forderung freistellen, die aus Ihrer Nutzung der Website oder einem Verstoß gegen diese Bedingungen entsteht."
+     }
+    }
+   }
+  },
+  "You sent it yourself on %@": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Vous l'avez envoyé vous-même le %@"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Lo enviaste tú el %@"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sie haben es am %@ selbst gesendet"
+     }
+    }
+   }
+  },
+  "You sent these yourself (in Solve and send, or marked them done), or a request from just before this period still covers them. The next period sends them again.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Vous les avez envoyés vous-même (dans Résoudre et envoyer, ou marqués comme faits), ou une demande d'avant cette période les couvre encore. La prochaine période les renvoie."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Los enviaste tú (en Resolver y enviar, o los marcaste como hechos), o una solicitud de justo antes de este período aún los cubre. El próximo período los vuelve a enviar."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sie haben diese selbst gesendet (in „Lösen und senden“ oder als erledigt markiert), oder eine Anfrage von kurz vor diesem Zeitraum deckt sie noch ab. Der nächste Zeitraum sendet sie erneut."
      }
     }
    }

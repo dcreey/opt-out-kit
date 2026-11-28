@@ -189,7 +189,21 @@ public struct OptOutAttempt: Codable, Equatable, Sendable {
     /// What the page said at the end (`AutoOptOut.pageSaid`): the confirmation or error that appeared after sending, or the text on screen when nothing was sent.
     /// Kept on the device only, with the rest of the history (it can hold the person's own details, as the page showed them).
     public var pageSaid: String?
-    public init(date: Date, outcome: String, detail: String? = nil, pageSaid: String? = nil) { self.date = date; self.outcome = outcome; self.detail = detail; self.pageSaid = pageSaid }
+    /// Who made it (decided 2026-11-28): the automatic run (`automatic`), the person (`byPerson`: Solve and send, marked done, said it looked wrong) or an
+    /// email follow-up step on an earlier send (`followUp`). Nil on attempts kept before build 68 (`wasSentByRun` tells those apart).
+    public var source: String?
+    public static let automatic = "auto", byPerson = "person", followUp = "follow-up"
+    public init(date: Date, outcome: String, detail: String? = nil, pageSaid: String? = nil, source: String? = nil) {
+        self.date = date; self.outcome = outcome; self.detail = detail; self.pageSaid = pageSaid; self.source = source
+    }
+    /// A send the automatic run made, not the person: the automatic page counts only these as its own (decided 2026-11-28: it showed 417 sent this period,
+    /// most of them the person's in Solve and send). An attempt kept before its maker was written down is the run's when it kept what the page said after
+    /// sending, which only the run keeps; anything else is the person's, so the run is never credited with their work.
+    public var wasSentByRun: Bool {
+        guard wasSubmitted else { return false }
+        if let source { return source == Self.automatic }
+        return pageSaid != nil
+    }
     /// A form was sent to the site. Emailing a request is tracked separately (`outcome == "emailed"`), so one never stands in for the other.
     /// A form sent that the site did not confirm in time counts too (decided 2026-11-24: it went out, so the site is done for the period and is not the person's
     /// to do; it was left in the person's queue until then, and sent a second time).
@@ -597,6 +611,9 @@ public struct AutoSettings: Codable, Equatable, Sendable {
     /// When the run the automatic page shows began: the page lists only what this run did, so a new run never shows the last one's results. A run that is
     /// stopped or cut off and carried on is the same run. Nil before the first run (the page then shows the period, as before build 54).
     public var runStarted: Date?
+    /// When the run was last started or carried on (Run now, Re-test all, Carry on or the schedule): the automatic page's "This run" counts what was tried
+    /// since then, so they start at zero each time (decided 2026-11-28: a carried-on pass kept its old counts, 183 needing you, after Run now was pressed).
+    public var thisRunStarted: Date?
 
     public static let scanEvery: TimeInterval = 86_400            // daily
     public static let optOutEvery: TimeInterval = 91 * 86_400     // every three months
@@ -648,7 +665,7 @@ public struct AutoSettings: Codable, Equatable, Sendable {
     /// The person asked to re-test every site now. A full pass already under way just carries on; anything else (nothing running, or a repeat pass) becomes a fresh full pass.
     public mutating func startFullRetest(now: Date = Date()) {
         if passStarted != nil, passKind == .full { passEverySite = true; return }
-        passStarted = now; passKind = .full; optOutResumePending = true; passEverySite = true; runStarted = now
+        passStarted = now; passKind = .full; optOutResumePending = true; passEverySite = true; runStarted = now; thisRunStarted = now
     }
     /// The kind of the run due on `date` (the next period's start), for saying what is coming.
     public func kindOfRun(on date: Date) -> RunKind { nextRunKind(now: date) }

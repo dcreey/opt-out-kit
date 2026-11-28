@@ -483,14 +483,41 @@ final class FixtureJourneyUITests: UITestCase {
         // Two rows of counts, this run's and this period's, and no "Handled previously" count (rules: AutoProtectionTests, the period's counts).
         let page = XCTAttachment(screenshot: app.screenshot()); page.name = "automatic-page"; page.lifetime = .keepAlways; add(page)
         XCTAssertTrue(app.buttons["activity-count-needsYou"].label.contains("Needs you"), app.buttons["activity-count-needsYou"].label)
-        let periodSent = app.descendants(matching: .any)["period-total-sent"]
-        XCTAssertTrue(periodSent.exists && periodSent.label.hasPrefix("6"), periodSent.exists ? periodSent.label : "no row for this period")
+        // The top row is what the run tried, part of the period's row below it (rules: AutoProtectionTests, this run's counts are part of the period's).
+        let runSent = app.descendants(matching: .any)["run-count-sent"]
+        XCTAssertTrue(runSent.exists && runSent.label.hasPrefix("6"), runSent.exists ? runSent.label : "no row for this run")
+        XCTAssertTrue(app.buttons["activity-count-sent"].label.hasPrefix("6"), app.buttons["activity-count-sent"].label)
         XCTAssertFalse(app.buttons["activity-count-earlier"].exists)
+        // Opened, the Needs you group says what to do and links the queue above its sites, not under them (decided 2026-11-28).
+        XCTAssertFalse(app.descendants(matching: .any)["activity-explain-needsYou"].exists, "folded, a group shows no explanation")
+        app.buttons["activity-count-needsYou"].tap()
+        let toQueue = app.buttons["activity-open-semi"], firstSite = app.descendants(matching: .any)["period-site-captchacode-1.fixture.test"]
+        XCTAssertTrue(toQueue.waitForExistence(timeout: 5) && firstSite.waitForExistence(timeout: 5), "the group opened with its link and its site")
+        XCTAssertLessThan(toQueue.frame.minY, firstSite.frame.minY, "the link is above the group's sites")
+        let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "needs-you-open"; opened.lifetime = .keepAlways; add(opened)
+        app.buttons["activity-count-needsYou"].tap()
+        // Each other group opened on its own, for the record of how its explanation sits above its sites.
+        // Sent and Still to do opened from their counts, for the record of how each explanation sits above its sites.
+        for g in ["sent", "notTried"] {
+            let count = app.buttons["activity-count-\(g)"]
+            var ups = 0
+            while !count.isHittable && ups < 6 { app.swipeDown(); ups += 1 }
+            count.tap()
+            let explain = app.descendants(matching: .any)["activity-explain-\(g)"]
+            XCTAssertTrue(explain.waitForExistence(timeout: 5) || app.scrollUntilExists(explain, maxSwipes: 3), "opened, the \(g) group says what its sites are")
+            if explain.exists, !explain.isHittable { app.swipeUp(velocity: .slow) }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "group-\(g)-open"; shot.lifetime = .keepAlways; add(shot)
+            ups = 0
+            while !count.isHittable && ups < 6 { app.swipeDown(); ups += 1 }
+            count.tap()
+        }
         // The run went through every site, so the next is a repeat pass: it never tries the human check again, and the page says no retry (rules:
         // AutoProtectionTests, which sites that need you Run now tries again).
         XCTAssertFalse(app.descendants(matching: .any)["activity-retry"].exists, app.descendants(matching: .any)["activity-retry"].label)
         // The Queue tab's card says the same sites in short, without crediting the run with the person's work (rules: AutoProtectionTests, the card's numbers).
         app.tab("Queue", 0).tap()
+        // The day's summary can open over the Queue tab when the journey has run a while: it is closed first.
+        if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
         let counts = app.staticTexts["home-auto-counts"]
         XCTAssertTrue(counts.waitForExistence(timeout: 10), "the card's numbers")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "queue-card"; shot.lifetime = .keepAlways; add(shot)
@@ -663,8 +690,13 @@ final class FixtureJourneyUITests: UITestCase {
             count.tap()
             let row = app.buttons["period-site-\(domain)"]
             // The group is closed again before answering, so the next lookup does not find a row of this group still showing under another's label.
-            if row.waitForExistence(timeout: 3) { let line = "\(g): \(row.label)"; count.tap(); return line }
+            // A group opens with its explanation above its sites, so a site can be below the screen: scrolled to, then back up to close the group.
+            let found = row.waitForExistence(timeout: 3) || app.scrollUntilExists(row, maxSwipes: 4)
+            let line = found ? "\(g): \(row.label)" : nil
+            var ups = 0
+            while !count.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
             count.tap()
+            if let line { return line }
         }
         return "no row for \(domain)"
     }

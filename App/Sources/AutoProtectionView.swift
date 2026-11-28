@@ -72,8 +72,9 @@ struct AutoActivityView: View {
     @State private var activity: [AppModel.ActivityRow] = []
     /// The sites under "Needs you" that Run now tries again, and why (`AppModel.RetryCounts`).
     @State private var retry = AppModel.RetryCounts()
-    /// Each group's count over every run of this period (`AppModel.periodPage`), the row under the current run's.
-    @State private var thisPeriod: [ActivityGroup: Int] = [:]
+    /// Each group's count for the run since it was last started or carried on (`activityPage`'s `runCounts`), the top row; the lists and the row under it
+    /// are the period's (`activity`).
+    @State private var thisRun: [ActivityGroup: Int] = [:]
     /// The groups have been worked out once (the counts show a placeholder until then, a moment after the page opens).
     @State private var loaded = false
     /// Stop was tapped: the run starts no more sites and ends when the ones in progress finish.
@@ -102,9 +103,12 @@ struct AutoActivityView: View {
             // Worked out away from the main thread, so the page opens at once and the app stays quick while a run moves on.
             guard let p = model.selectedPerson else { return }
             let inputs = model.activityInputs(for: p)
-            let (page, all) = await Task.detached(priority: .userInitiated) { (AppModel.activityPage(inputs), AppModel.periodPage(inputs)) }.value
+            // The run's page for the Queue card, and the period's for this page (decided 2026-11-28: the lists and the lower row are the period's, every
+            // run of it, so each of the run's counts is part of the period's).
+            var whole = inputs; whole.since = nil
+            let (page, period) = await Task.detached(priority: .userInitiated) { (AppModel.activityPage(inputs), AppModel.activityPage(whole)) }.value
             guard !Task.isCancelled else { return }
-            activity = page.rows; retry = page.retry; thisPeriod = AppModel.groupCounts(all); loaded = true; model.noteActivity(page.rows)
+            activity = period.rows; retry = period.retry; thisRun = page.runCounts; loaded = true; model.noteActivity(page.rows)
         }
         .confirmationDialog("Re-test every site now?", isPresented: $confirmRetest, titleVisibility: .visible) {
             Button("Re-test every site") { model.runFullRetestNow() }
@@ -131,7 +135,7 @@ struct AutoActivityView: View {
     /// The page's five groups, in order (decided 2026-11-24). `notListed` is folded into "No action needed" by `AppModel.activityPage`.
     static let groups: [ActivityGroup] = [.needsYou, .sent, .noAction, .earlier, .notTried]
 
-    /// This run's count of a group; tapping it opens the group's list.
+    /// This period's count of a group; tapping it opens the group's list.
     private func tile(_ g: ActivityGroup, label: String) -> some View {
         let n = activity.filter { $0.group == g }.count
         return Button { toggle(g) } label: {
@@ -154,18 +158,18 @@ struct AutoActivityView: View {
                 if let dates = model.runDatesLine {
                     Text(dates).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("run-dates")
                 }
-                // Two short rows (decided 2026-11-26): this run on top, every run of this period below (decided 2026-11-27), each site once and in one count only.
+                // Two short rows (decided 2026-11-26): what this run tried since it was last started or carried on, then every run of this period (decided 2026-11-28: each of the top counts is part of the one below it); the bottom row opens the lists.
                 VStack(alignment: .leading, spacing: 6) {
                     Text("This run").font(.caption.bold()).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
-                        ForEach(Self.countGroups, id: \.self) { g in tile(g, label: g.tileLabel) }
+                        ForEach(Self.countGroups, id: \.self) { g in
+                            CountTile(group: g, count: loaded ? "\(thisRun[g] ?? 0)" : "–", label: g.tileLabel)
+                                .accessibilityElement(children: .combine).accessibilityIdentifier("run-count-\(g.rawValue)")
+                        }
                     }
                     Text("This period so far").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 4)
                     HStack(spacing: 8) {
-                        ForEach(Self.countGroups, id: \.self) { g in
-                            CountTile(group: g, count: loaded ? "\(thisPeriod[g] ?? 0)" : "–", label: g.tileLabel)
-                                .accessibilityElement(children: .combine).accessibilityIdentifier("period-total-\(g.rawValue)")
-                        }
+                        ForEach(Self.countGroups, id: \.self) { g in tile(g, label: g.tileLabel) }
                     }
                 }
                 if loaded, let line = AppModel.retryLine(retry) {
@@ -236,6 +240,16 @@ struct AutoActivityView: View {
             if !items.isEmpty {
                 Section {
                     if isOpen(g) {
+                        // Each group's explanation, only while it is open, above its sites, not under them (decided 2026-11-28: under a long list it was never
+                        // seen); Needs you also has the way to the queue.
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(Self.explanation(g)).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("activity-explain-\(g.rawValue)")
+                            if g == .needsYou {
+                                Button { dismiss(); model.requestedTab = 0 } label: { Label("Go to the semi-automated queue", systemImage: "arrow.right.circle") }
+                                    .font(.footnote.bold()).buttonStyle(.borderless).accessibilityIdentifier("activity-open-semi")
+                            }
+                        }
+                        .padding(.vertical, 2)
                         ForEach(items) { r in
                             if let entry = model.sites[id: r.id] {
                                 NavigationLink { DirectoryInfoView(entry: entry) } label: { activityRow(r) }.accessibilityIdentifier("period-site-\(r.domain)")
@@ -254,26 +268,22 @@ struct AutoActivityView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("activity-group-\(g.rawValue)")
-                } footer: {
-                    // A group's explanation shows only while it is open (decided 2026-11-24).
-                    if !isOpen(g) {
-                        EmptyView()
-                    } else if g == .needsYou {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Nothing to do on this page. These sites need a person for one step, usually a check, so they are in your semi-automated queue: we fill in each form, you clear the check and send.")
-                            Button { dismiss(); model.requestedTab = 0 } label: { Label("Go to the semi-automated queue", systemImage: "arrow.right.circle") }
-                                .font(.footnote.bold()).accessibilityIdentifier("activity-open-semi")
-                        }
-                    } else if g == .noAction {
-                        Text("Nothing to do for these: the site has no record of you, holds data only on other people, is covered by another request, or you set it aside.")
-                    } else if g == .earlier {
-                        Text("An earlier run this period already sent these. The next period sends them again.")
-                    }
                 }
             }
         }
         if !search.isEmpty && filtered.isEmpty {
             Section { Text("No site matches.").font(.footnote).foregroundStyle(.secondary) }
+        }
+    }
+
+    /// What a group's sites are and what, if anything, the person does about them: shown at the top of the group while it is open.
+    static func explanation(_ g: ActivityGroup) -> String {
+        switch g {
+        case .needsYou: return Loc.t("These sites need a person for one step, usually a check, so they are in your semi-automated queue: we fill in each form, you clear the check and send.")
+        case .sent: return Loc.t("The automatic run sent these this period. Nothing to do: the next period sends them again.")
+        case .noAction, .notListed: return Loc.t("Nothing to do for these: the site has no record of you, holds data only on other people, is covered by another request, or you set it aside.")
+        case .earlier: return Loc.t("You sent these yourself (in Solve and send, or marked them done), or a request from just before this period still covers them. The next period sends them again.")
+        case .notTried: return Loc.t("No run has sent these yet this period. Run now tries them, except a site waiting for the next full re-test.")
         }
     }
 

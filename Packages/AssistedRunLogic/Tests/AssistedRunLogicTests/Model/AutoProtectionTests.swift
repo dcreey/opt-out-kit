@@ -36,7 +36,7 @@ final class AutoProtectionTests: XCTestCase {
         XCTAssertEqual(ids.count, 3)
         let (a, b, c) = (ids[0], ids[1], ids[2])
         let earlier = Date().addingTimeInterval(-3 * 86_400), started = Date().addingTimeInterval(-3600), now = Date().addingTimeInterval(-60)
-        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "submitted"), site: a)          // the last run sent a
+        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "submitted", source: OptOutAttempt.automatic), site: a)          // the last run sent a
         m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "challenged", detail: "a check"), site: b)
         m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "failed", detail: "no form"), site: c)          // this run: c did not go through
         m.setRunStartedForTesting(started)
@@ -66,13 +66,13 @@ final class AutoProtectionTests: XCTestCase {
         XCTAssertEqual(ids.count, 5)
         let lastPeriod = Date().addingTimeInterval(-3 * 86_400), earlierRun = Date().addingTimeInterval(-12 * 3600)
         let started = Date().addingTimeInterval(-3600), now = Date().addingTimeInterval(-60)
-        m.recordAttemptForTesting(OptOutAttempt(date: lastPeriod, outcome: "submitted"), site: ids[0])          // sent in the last period only
-        m.recordAttemptForTesting(OptOutAttempt(date: earlierRun, outcome: "submitted"), site: ids[1])          // an earlier run this period sent it...
+        m.recordAttemptForTesting(OptOutAttempt(date: lastPeriod, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[0])          // sent in the last period only
+        m.recordAttemptForTesting(OptOutAttempt(date: earlierRun, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[1])          // an earlier run this period sent it...
         m.recordAttemptForTesting(OptOutAttempt(date: earlierRun, outcome: "challenged", detail: "a check"), site: ids[2])
-        m.recordAttemptForTesting(OptOutAttempt(date: earlierRun, outcome: "submitted"), site: ids[4])
+        m.recordAttemptForTesting(OptOutAttempt(date: earlierRun, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[4])
         m.setRunStartedForTesting(started)
-        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted"), site: ids[1])          // ...and this run sent it again
-        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted"), site: ids[3])
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[1])          // ...and this run sent it again
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[3])
         m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "challenged", detail: "a check"), site: ids[4])          // sent this period, stopped this run
         let inputs = m.activityInputs(for: me)
         let current = AppModel.groupCounts(AppModel.activityPage(inputs).rows)
@@ -92,6 +92,94 @@ final class AutoProtectionTests: XCTestCase {
         let export = try decoder.decode(RunExport.self, from: try XCTUnwrap(files.first?.data))
         XCTAssertEqual(export.countsThisPeriod["sent"], 3)
         XCTAssertEqual(export.counts["sent"], 2)
+    }
+
+    /// "This run" counts only what was tried since the run was last started or carried on, and each of its counts is part of the same "This period so far"
+    /// count (decided 2026-11-28: after Run now carried a pass on, the top row still said 183 needing you, above the period's 168).
+    func testThisRunsCountsArePartOfThePeriodsAndStartAtZeroWhenARunIsCarriedOn() throws {
+        let m = model()
+        let me = try withProfile(m)
+        m.startPeriodForTesting()
+        let ids = m.automaticSites(for: me).prefix(6).map(\.id)
+        XCTAssertEqual(ids.count, 6)
+        let lastPeriod = Date().addingTimeInterval(-3 * 86_400), earlier = Date().addingTimeInterval(-12 * 3600)
+        m.recordAttemptForTesting(OptOutAttempt(date: lastPeriod, outcome: "challenged", detail: "a reCAPTCHA checkbox"), site: ids[0])   // an old human check
+        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "challenged", detail: "a reCAPTCHA checkbox"), site: ids[1])      // a check earlier this pass
+        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[2])                                        // sent earlier this period
+        m.updateAutoForTesting { $0.passStarted = earlier.addingTimeInterval(-60); $0.passKind = .full; $0.runStarted = $0.passStarted; $0.thisRunStarted = $0.passStarted }
+        XCTAssertEqual(AppModel.activityPage(m.activityInputs(for: me)).runCounts[.needsYou], 1, "the pass so far")
+        m.updateAutoForTesting { $0.thisRunStarted = Date().addingTimeInterval(-600) }          // Run now carries the pass on
+        func pages() -> (run: [ActivityGroup: Int], period: [ActivityGroup: Int]) {
+            let i = m.activityInputs(for: me)
+            return (AppModel.activityPage(i).runCounts, AppModel.groupCounts(AppModel.periodPage(i)))
+        }
+        XCTAssertEqual(pages().run.values.reduce(0, +), 0, "carried on, the run has tried nothing yet: every count is zero")
+        let now = Date().addingTimeInterval(-60)
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.automatic), site: ids[3])
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "failed", detail: "no confirmation and the form stayed"), site: ids[4])
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "not_listed"), site: ids[5])
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "failed", detail: "timed out"), site: ids[2])          // a re-test: already sent this period
+        let (run, period) = pages()
+        XCTAssertEqual(run, [.sent: 1, .needsYou: 1, .noAction: 1], "the earlier send's failed re-try needs nothing, so it is left out")
+        for g in [ActivityGroup.needsYou, .sent, .noAction] {
+            XCTAssertGreaterThanOrEqual(period[g] ?? 0, run[g] ?? 0, "this period's \(g) holds this run's")
+        }
+        let group = Dictionary(AppModel.periodPage(m.activityInputs(for: me)).map { ($0.id, $0.group) }, uniquingKeysWith: { x, _ in x })
+        XCTAssertEqual(group[ids[2]], .sent, "sent this period stays sent")
+        XCTAssertEqual(group[ids[1]], .needsYou, "the check earlier in the pass is the period's, not the run's")
+    }
+
+    /// The automatic page counts only the run's own sends (decided 2026-11-28: it said 417 sent this period, most of them the person's in Solve and send).
+    /// A site the person sent themselves, in Solve and send or by marking it done, is handled, not the run's, and the run is not credited with it.
+    func testSitesThePersonSentThemselvesAreNotTheRunsSends() throws {
+        let m = model()
+        let me = try withProfile(m)
+        m.startPeriodForTesting()
+        let sites = m.automaticSites(for: me).prefix(3).map { $0 }
+        XCTAssertEqual(sites.count, 3)
+        m.setRunStartedForTesting(Date().addingTimeInterval(-3600))
+        m.recordAutoResult(sites[0], .submitted(awaitingEmail: false), pageSaid: "Thank you, your request was received", for: me.id, dryRun: false)
+        m.recordAssisted(sites[1], .submitted(awaitingEmail: false), for: me)
+        m.markSiteDone(sites[2].id)
+        let i = m.activityInputs(for: me)
+        let period = Dictionary(AppModel.periodPage(i).map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
+        XCTAssertEqual(period[sites[0].id]?.group, .sent, "the run's send")
+        for s in sites.dropFirst() {
+            XCTAssertEqual(period[s.id]?.group, .earlier, "the person's own: handled, not the run's")
+            XCTAssertTrue(period[s.id]?.line.hasPrefix("You sent it yourself") == true, period[s.id]?.line ?? "")
+        }
+        XCTAssertEqual(AppModel.activityPage(i).runCounts, [.sent: 1], "this run sent one; the person's two are not its")
+    }
+
+    /// Every start of a run, a carried-on pass too, sets when "This run" begins, so the top counts are zero as the first site goes.
+    func testEveryStartOfARunSetsWhenThisRunBegins() async throws {
+        struct Watch: FormSubmitter {
+            let box: Box
+            func submit(_ form: OptOutForm, plan: FillPlan, dryRun: Bool) async -> SubmitOutcome {
+                await MainActor.run {
+                    if box.first == nil, let m = box.model, let p = m.selectedPerson {
+                        box.first = AppModel.activityPage(m.activityInputs(for: p)).runCounts.values.reduce(0, +)
+                        box.started = m.autoSettings.thisRunStarted
+                        m.stopAutoOptOut()
+                    }
+                }
+                return .failed("no confirmation")
+            }
+        }
+        final class Box: @unchecked Sendable { var model: AppModel?; var first: Int?; var started: Date? }
+        let m = model()
+        let me = try withProfile(m)
+        m.startPeriodForTesting()
+        let earlier = Date().addingTimeInterval(-3600)
+        let ids = m.automaticSites(for: me).prefix(2).map(\.id)
+        for id in ids { m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "failed", detail: "no confirmation"), site: id) }
+        m.updateAutoForTesting { $0.passStarted = earlier.addingTimeInterval(-60); $0.passKind = .full; $0.runStarted = $0.passStarted; $0.thisRunStarted = $0.passStarted }
+        let box = Box(); box.model = m
+        let before = Date()
+        await m.runAutoOptOut(for: me, automaticOnly: false, submitter: Watch(box: box))
+        XCTAssertEqual(box.first, 0, "the carried-on pass's earlier tries are not this run's")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(box.started), before)
+        XCTAssertEqual(m.autoSettings.runStarted, earlier.addingTimeInterval(-60), "the pass itself keeps its start")
     }
 
     /// Some sites under "Needs you" are tried again by Run now, and the page says how many and why (decided 2026-11-27): a page that did not load or a form
@@ -174,7 +262,7 @@ final class AutoProtectionTests: XCTestCase {
                                     "a site the run does not take on")
         let earlier = Date().addingTimeInterval(-40 * 86_400), now = Date().addingTimeInterval(-60)
         m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "failed", detail: "no success message was shown"), site: outside.id)
-        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "submitted"), site: automatic[0].id)
+        m.recordAttemptForTesting(OptOutAttempt(date: earlier, outcome: "submitted", source: OptOutAttempt.automatic), site: automatic[0].id)
         m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "challenged", detail: "a reCAPTCHA checkbox"), site: automatic[1].id)
         m.setRunStartedForTesting(Date().addingTimeInterval(-3600))
         let page = m.activityRows(for: me), all = m.allRunsRows(for: me)
@@ -195,10 +283,10 @@ final class AutoProtectionTests: XCTestCase {
         let (sentBefore, checkBefore, sentNow, setAside, untried) = (ids[0], ids[1], ids[2], ids[3], ids[4])
         let first = Date().addingTimeInterval(-3600 * 5), started = Date().addingTimeInterval(-3600), now = Date().addingTimeInterval(-60)
         m.startPeriodForTesting(); m.setLastFullRunForTesting(first)          // the first run, a full pass, finished this period: this one is a repeat
-        m.recordAttemptForTesting(OptOutAttempt(date: first, outcome: "submitted"), site: sentBefore)
+        m.recordAttemptForTesting(OptOutAttempt(date: first, outcome: "submitted", source: OptOutAttempt.automatic), site: sentBefore)
         m.recordAttemptForTesting(OptOutAttempt(date: first, outcome: "challenged", detail: "a reCAPTCHA checkbox"), site: checkBefore)
         m.setRunStartedForTesting(started)
-        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted"), site: sentNow)
+        m.recordAttemptForTesting(OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.automatic), site: sentNow)
         m.skipSite(setAside)
         let rows = Dictionary(m.activityRows(for: me).map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
         XCTAssertEqual(rows[sentBefore]?.group, .earlier, "handled previously")
@@ -238,9 +326,9 @@ final class AutoProtectionTests: XCTestCase {
         let sites = m.activityRows(for: me).map(\.id)
         XCTAssertGreaterThan(sites.count, 3)
         let site = { (id: String) in try XCTUnwrap(m.directory.first { $0.id == id }) }
-        m.recordAttemptForTesting(OptOutAttempt(date: Date(), outcome: "submitted"), site: sites[0])                    // sent, in Solve and send
+        m.recordAttemptForTesting(OptOutAttempt(date: Date(), outcome: "submitted", source: OptOutAttempt.automatic), site: sites[0])                    // sent, in Solve and send
         m.recordSiteCheckForTesting(.removed, site: try site(sites[1]))                                               // no record of the person
-        m.recordAttemptForTesting(OptOutAttempt(date: Date().addingTimeInterval(-400 * 86_400), outcome: "submitted"), site: sites[2])   // a send that ran out
+        m.recordAttemptForTesting(OptOutAttempt(date: Date().addingTimeInterval(-400 * 86_400), outcome: "submitted", source: OptOutAttempt.automatic), site: sites[2])   // a send that ran out
         m.skipSite(sites[3], forever: true)                                                                            // set aside
         let done = Set(m.siteRows().done.compactMap { $0.entry?.id })
         XCTAssertEqual(m.doneSiteCount, done.count, "the home total is the Sites tab's Done count")

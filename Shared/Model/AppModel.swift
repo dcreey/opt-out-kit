@@ -823,7 +823,7 @@ final class AppModel: ObservableObject {
         if household.autoSettings.periodAnchor == nil { household.updateAuto { $0.periodAnchor = min(earliest ?? Date(), Date()) } }
         let carriedOn = household.autoSettings.passStarted != nil
         household.updateAuto {
-            $0.optOutResumePending = true; $0.pausedAt = nil; $0.pauseReason = nil
+            $0.optOutResumePending = true; $0.pausedAt = nil; $0.pauseReason = nil; $0.thisRunStarted = Date()
             if $0.passStarted == nil { $0.passStarted = Date(); $0.passKind = $0.nextRunKind(now: Date()); $0.runStarted = $0.passStarted }
         }
         save()
@@ -1147,13 +1147,15 @@ final class AppModel: ObservableObject {
         let now: Date
         /// When the current run began: the page shows that run only (nil before the first run: the period instead).
         var since: Date? = nil
+        /// When the run was last started or carried on: the "This run" counts (`activityPage`'s `runCounts`) hold what was tried since.
+        var runStart: Date? = nil
     }
 
     func activityInputs(for person: Person, now: Date = Date()) -> ActivityInputs {
         ActivityInputs(entries: directory.map(resolved), plans: fillPlans(for: person), progress: household.progress(for: person.id), holds: holds(for: person, now: now),
                        period: runPeriod(now: now), nextKind: autoSettings.nextRunKind(now: now), automaticIDs: Set(automaticSites(for: person, now: now).map(\.id)),
                        lastRun: Dictionary((optOutRun[person.id] ?? []).map { ($0.id, $0.result) }, uniquingKeysWith: { _, b in b }), now: now,
-                       since: autoSettings.runStarted)
+                       since: autoSettings.runStarted, runStart: autoSettings.thisRunStarted ?? autoSettings.runStarted)
     }
 
     /// The sites both pages count (decided 2026-11-24: "Every site, all runs" counted 595 and the automatic page 503): every site the automatic run takes
@@ -1166,7 +1168,7 @@ final class AppModel: ObservableObject {
 
     /// The page's groups and the number "Run now" would try, each site's form checked once. The same rules as `runDomains`, `remainingDomains`,
     /// `willTry` and `skipReason` (a test holds them equal); build 47 worked the page out on the main thread in seconds, after every site of a run.
-    nonisolated static func activityPage(_ i: ActivityInputs) -> (rows: [ActivityRow], runNow: Int, retry: RetryCounts) {
+    nonisolated static func activityPage(_ i: ActivityInputs) -> (rows: [ActivityRow], runNow: Int, retry: RetryCounts, runCounts: [ActivityGroup: Int]) {
         let now = i.now, progress = i.progress, period = i.period
         // Every site a full pass covers, whatever kind the next run is: a repeat period must not make the others vanish from the page.
         let fullSites = AutoOptOut.backgroundSites(.full, entries: i.entries, person: i.plans.person, progress: progress, now: now, plans: i.plans)
@@ -1191,11 +1193,12 @@ final class AppModel: ObservableObject {
             // Not listed in an earlier run, and still inside its window: the run leaves it alone, and there is nothing to do.
             if group == .notTried, progress.notListedRecently(e.id, now: now), !progress.isParked(e.id, now: now) { group = .noAction; date = progress.latestSiteCheck(e.id)?.date }
             // A site that holds data only on some people (`onlyFor`) is not the run's, whatever an earlier attempt did: it says who it is for.
-            if let only = e.onlyFor, group != .sent { return ActivityRow(id: e.id, domain: e.domain, group: .noAction, line: Loc.f("Only holds data on %@: nothing to do unless that is you", only.who)) }
+            if let only = e.onlyFor, group != .sent, !s.byPerson { return ActivityRow(id: e.id, domain: e.domain, group: .noAction, line: Loc.f("Only holds data on %@: nothing to do unless that is you", only.who)) }
             let line: String
             switch group {
             // Sent and not confirmed counts as sent (decided 2026-11-24); its line says the site showed no confirmation.
             case .sent: line = s.unconfirmed ? Loc.f("Sent %@; the site did not show a confirmation", Loc.date(date ?? now)) : Loc.f("Sent %@", Loc.date(date ?? now))
+            case .earlier where s.byPerson: line = Loc.f("You sent it yourself on %@", Loc.date(date ?? now))
             case .notListed, .noAction, .earlier: line = Loc.f("Not listed: the site found no record of you on %@", Loc.date(date ?? now))
             case .needsYou: line = ReviewItem(id: e.id, domain: e.domain, outcome: s.outcome ?? "failed", detail: s.detail, date: s.date ?? now, hasScreenshot: false).label
             case .notTried:
@@ -1238,7 +1241,28 @@ final class AppModel: ObservableObject {
             if let last, AutoOptOut.lastAttemptNeedsPerson(last) { retry.fullPass += 1 }
             else if RetryCounts.pageDidNotLoad(last?.detail) { retry.pageDidNotLoad += 1 } else { retry.formNotFinished += 1 }
         }
-        return (rows, runNowDomains.count, retry)
+        return (rows, runNowDomains.count, retry, runCounts(i, ids: ids, byID: byID))
+    }
+
+    /// The automatic page's "This run" counts (decided 2026-11-28): only the sites tried since the run was last started or carried on, by the latest result
+    /// since then, so they start at zero when Run now is pressed. Each is also in the same count of "This period so far" (`periodPage`), which holds the
+    /// period's every run: a site sent this run is sent; one the run found not listed, or that holds data only on others, needs nothing; one that did not go
+    /// through needs you, unless it was already sent this period (only Re-test all tries such a site, and the earlier request stands), when it is left out.
+    nonisolated static func runCounts(_ i: ActivityInputs, ids: Set<String>, byID: [String: DirectoryEntry]) -> [ActivityGroup: Int] {
+        guard let start = i.runStart else { return [:] }
+        var counts: [ActivityGroup: Int] = [:]
+        for id in ids {
+            let all = (i.progress.optOutAttempts[id] ?? []).filter { !$0.wasEmailed }
+            let tried = all.filter { $0.date >= start }
+            guard let last = tried.max(by: { $0.date < $1.date }) else { continue }
+            let group: ActivityGroup
+            if tried.contains(where: \.wasSentByRun) { group = .sent }
+            else if all.contains(where: { $0.wasSubmitted && (i.period?.contains($0.date) ?? true) }) { continue }
+            else if last.wasNotListed || byID[id]?.onlyFor != nil { group = .noAction }
+            else { group = .needsYou }
+            counts[group, default: 0] += 1
+        }
+        return counts
     }
 
     /// The line of a site a human check stopped: says so first, then which check (decided 2026-11-24: "Stopped: a reCAPTCHA checkbox" and "Waits for the next
@@ -1262,7 +1286,10 @@ final class AppModel: ObservableObject {
         MainThreadWatch.note("recording a result")
         defer { MainThreadWatch.note("after recording a result") }
         guard !dryRun else { return }
-        if let attempt = AutoOptOut.attempt(for: result, now: Date(), pageSaid: pageSaid) { household.mutateProgress(for: personID) { $0.recordOptOutAttempt(attempt, site: entry.id) } }
+        if var attempt = AutoOptOut.attempt(for: result, now: Date(), pageSaid: pageSaid) {
+            attempt.source = OptOutAttempt.automatic
+            household.mutateProgress(for: personID) { $0.recordOptOutAttempt(attempt, site: entry.id) }
+        }
         logRun(.site, site: entry.domain, detail: String(describing: result) + (RunStep.takeFrozen().map { "; given up while \($0)" } ?? ""))
         var rows = optOutRun[personID] ?? []
         rows.removeAll { $0.id == entry.id }
@@ -1634,7 +1661,7 @@ final class AppModel: ObservableObject {
 
     func markFollowUpDone(_ entryID: String) {
         household.mutateProgress(for: selectedID) { p in
-            p.recordOptOutAttempt(OptOutAttempt(date: FollowUps.nextDate(p.optOutAttempts[entryID] ?? []), outcome: "email_done"), site: entryID)
+            p.recordOptOutAttempt(OptOutAttempt(date: FollowUps.nextDate(p.optOutAttempts[entryID] ?? []), outcome: "email_done", source: OptOutAttempt.followUp), site: entryID)
         }
         save()
     }
@@ -1642,7 +1669,7 @@ final class AppModel: ObservableObject {
     /// The site has another email step still to come (or the person cannot tell): it goes back on the waiting list, however many steps it already finished.
     func addFollowUpStep(_ entryID: String) {
         household.mutateProgress(for: selectedID) { p in
-            p.recordOptOutAttempt(OptOutAttempt(date: FollowUps.nextDate(p.optOutAttempts[entryID] ?? []), outcome: "submitted_email"), site: entryID)
+            p.recordOptOutAttempt(OptOutAttempt(date: FollowUps.nextDate(p.optOutAttempts[entryID] ?? []), outcome: "submitted_email", source: OptOutAttempt.followUp), site: entryID)
         }
         save()
     }
@@ -1865,7 +1892,7 @@ final class AppModel: ObservableObject {
     func markLooksWrong(_ item: ReviewItem, for person: Person) {
         household.mutateProgress(for: person.id) { p in
             p.optOutAttempts[item.id, default: []].removeAll { $0.wasSubmitted && abs($0.date.timeIntervalSince(item.date)) < 1 }
-            p.recordOptOutAttempt(OptOutAttempt(date: item.date.addingTimeInterval(1), outcome: "failed", detail: "you said the confirmation did not look right"), site: item.id)
+            p.recordOptOutAttempt(OptOutAttempt(date: item.date.addingTimeInterval(1), outcome: "failed", detail: "you said the confirmation did not look right", source: OptOutAttempt.byPerson), site: item.id)
         }
         save()
     }
@@ -2023,7 +2050,7 @@ final class AppModel: ObservableObject {
 
     /// The person says a site is done (they did it another way, or a confirmation was missed). Counts like any request that went through.
     func markSiteDone(_ site: String) {
-        household.mutateProgress(for: selectedID) { $0.recordOptOutAttempt(OptOutAttempt(date: Date(), outcome: "submitted", detail: AppModel.markedByHand), site: site) }
+        household.mutateProgress(for: selectedID) { $0.recordOptOutAttempt(OptOutAttempt(date: Date(), outcome: "submitted", detail: AppModel.markedByHand, source: OptOutAttempt.byPerson), site: site) }
         save()
     }
     /// Takes back a "done" the person set by hand (not one the app sent).
@@ -2184,7 +2211,7 @@ final class AppModel: ObservableObject {
     /// A result from the Solve-and-send screen: remembered like any other automatic attempt.
     func recordAssisted(_ entry: DirectoryEntry, _ result: AutoOptOutResult, for person: Person) {
         household.mutateProgress(for: person.id) { p in
-            if let attempt = AutoOptOut.attempt(for: result, now: Date()) { p.recordOptOutAttempt(attempt, site: entry.id) }
+            if var attempt = AutoOptOut.attempt(for: result, now: Date()) { attempt.source = OptOutAttempt.byPerson; p.recordOptOutAttempt(attempt, site: entry.id) }
             // A page that would not load is skipped: it leaves today's batch and comes back in a week (the failure is not held against the site's method).
             if case .needsYou(let why) = result, why == AssistedRunner.unloadable || why == AssistedRunner.noForm { p.skipSite(entry.id, reason: .skipped) }
         }

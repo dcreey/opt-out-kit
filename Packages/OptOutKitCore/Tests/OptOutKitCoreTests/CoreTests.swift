@@ -1260,7 +1260,7 @@ final class AutoOptOutTests: XCTestCase {
     func testASiteSentAndNotConfirmedCountsAsSent() {
         let e = entry("unconfirmed", form: form([("text", "first", "First name"), ("email", "email", "Email")]))
         var progress = OptOutKitCore.Progress()
-        let unconfirmed = OptOutAttempt(date: t0, outcome: "failed", detail: AutoOptOut.sentUnconfirmed)
+        let unconfirmed = OptOutAttempt(date: t0, outcome: "failed", detail: AutoOptOut.sentUnconfirmed, source: OptOutAttempt.automatic)
         XCTAssertTrue(unconfirmed.wasSubmitted); XCTAssertTrue(unconfirmed.wasUnconfirmed)
         XCTAssertFalse(OptOutAttempt(date: t0, outcome: "failed", detail: "no success message was shown").wasSubmitted, "no send seen: not sent")
         progress.recordOptOutAttempt(unconfirmed, site: e.id)
@@ -1590,13 +1590,22 @@ final class AutoOptOutTests: XCTestCase {
     func testTheActivityPageSortsEachSiteIntoSentNeedsYouOrNotTriedByThisPeriodsAttempts() {
         let period = RunPeriod(start: t0, end: t0 + 91 * day)
         let attempts: [String: [OptOutAttempt]] = [
-            "a": [OptOutAttempt(date: t0 + day, outcome: "submitted")],
+            "a": [OptOutAttempt(date: t0 + day, outcome: "submitted", source: OptOutAttempt.automatic)],
             "b": [OptOutAttempt(date: t0 + day, outcome: "challenged", detail: "a CAPTCHA")],
-            "c": [OptOutAttempt(date: t0 - day, outcome: "submitted")],
-            "d": [OptOutAttempt(date: t0 + day, outcome: "submitted"), OptOutAttempt(date: t0 + 2 * day, outcome: "failed")],
+            "c": [OptOutAttempt(date: t0 - day, outcome: "submitted", source: OptOutAttempt.automatic)],
+            "d": [OptOutAttempt(date: t0 + day, outcome: "submitted", pageSaid: "Thank you"), OptOutAttempt(date: t0 + 2 * day, outcome: "failed")],
             "e": [OptOutAttempt(date: t0 + day, outcome: "emailed")],
+            // Sent by the person in Solve and send, and one kept before the maker was written down with no page text (only the run keeps that): theirs.
+            "g": [OptOutAttempt(date: t0 + day, outcome: "submitted", source: OptOutAttempt.byPerson)],
+            "h": [OptOutAttempt(date: t0 + day, outcome: "submitted")],
+            // An automatic send, then an email follow-up step: still the run's.
+            "i": [OptOutAttempt(date: t0 + day, outcome: "submitted_email", source: OptOutAttempt.automatic),
+                  OptOutAttempt(date: t0 + 2 * day, outcome: "submitted_email", source: OptOutAttempt.followUp)],
         ]
-        let rows = Dictionary(uniqueKeysWithValues: RunPeriods.activity(siteIDs: ["a", "b", "c", "d", "e", "f"], attempts: attempts, period: period).map { ($0.id, $0) })
+        let rows = Dictionary(uniqueKeysWithValues: RunPeriods.activity(siteIDs: ["a", "b", "c", "d", "e", "f", "g", "h", "i"], attempts: attempts, period: period).map { ($0.id, $0) })
+        XCTAssertEqual(rows["g"]?.group, .earlier, "the person's own send is not the run's"); XCTAssertEqual(rows["g"]?.byPerson, true)
+        XCTAssertEqual(rows["h"]?.group, .earlier, "an older send with no page text is the person's, so the run is never credited with it")
+        XCTAssertEqual(rows["i"]?.group, .sent, "a follow-up step does not change who sent it")
         XCTAssertEqual(rows["a"]?.group, .sent); XCTAssertEqual(rows["a"]?.date, t0 + day)
         XCTAssertEqual(rows["b"]?.group, .needsYou); XCTAssertEqual(rows["b"]?.detail, "a CAPTCHA")
         XCTAssertEqual(rows["c"]?.group, .notTried, "a send in an earlier period does not count for this one")

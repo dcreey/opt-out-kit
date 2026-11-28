@@ -76,6 +76,8 @@ public struct ActivitySite: Equatable, Sendable {
     public var detail: String?
     /// Sent, and the latest send was not confirmed by the site in time (it still counts as sent).
     public var unconfirmed = false
+    /// Handled: the person sent it themselves (`OptOutAttempt.wasSentByRun` is false for every send).
+    public var byPerson = false
 }
 
 public extension RunPeriods {
@@ -85,7 +87,9 @@ public extension RunPeriods {
     static func activity(siteIDs: [String], attempts: [String: [OptOutAttempt]], period: RunPeriod?, since: Date? = nil) -> [ActivitySite] {
         siteIDs.map { id in
             let list = (attempts[id] ?? []).filter { a in since.map { a.date >= $0 } ?? (period?.contains(a.date) ?? true) }
-            if let sent = list.filter(\.wasSubmitted).max(by: { $0.date < $1.date }) { return ActivitySite(id: id, group: .sent, date: sent.date, unconfirmed: sent.wasUnconfirmed) }
+            if let sent = list.filter(\.wasSentByRun).max(by: { $0.date < $1.date }) { return ActivitySite(id: id, group: .sent, date: sent.date, unconfirmed: sent.wasUnconfirmed) }
+            // Sent by the person (Solve and send, marked done): theirs, not the run's (decided 2026-11-28), so it is handled, not the run's send.
+            if let mine = list.filter(\.wasSubmitted).max(by: { $0.date < $1.date }) { return ActivitySite(id: id, group: .earlier, date: mine.date, byPerson: true) }
             if let last = list.filter({ !$0.wasEmailed }).max(by: { $0.date < $1.date }) {
                 if last.wasNotListed { return ActivitySite(id: id, group: .notListed, date: last.date) }
                 return ActivitySite(id: id, group: .needsYou, date: last.date, outcome: last.outcome, detail: last.detail)
