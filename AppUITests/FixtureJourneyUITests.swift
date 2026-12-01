@@ -85,6 +85,134 @@ final class FixtureJourneyUITests: UITestCase {
         XCTAssertEqual(server.requests.filter { $0.site == "fx_turnstile_1" && $0.fields["cf-turnstile-response"] == "token" }.count, 1, "the broker got the check's token")
     }
 
+    /// As a user I want a site I opened from today's list to stay open while I send it: sending moves it down the list, and the page opened from its row
+    /// was rebuilt as the next site, closing Opt out under me (2026-12-01).
+    func testASiteOpenedFromTodaysListStaysOpenWhileISendIt() {
+        let app = openTodaysList()
+        // A site in the middle of the list: once sent it moves down to the finished ones, and the next site takes its row.
+        let domain = "cookie-1.fixture.test"
+        let row = app.buttons["queue-site-\(domain)"]
+        XCTAssertTrue(app.scrollUntilExists(row), "the site is in today's list")
+        row.tap()
+        let optOut = app.buttons["Opt out"]
+        XCTAssertTrue(app.scrollUntilExists(optOut), "its page offers Opt out")
+        optOut.tap()
+        let done = app.buttons.matching(identifier: "finish-done").firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 90), "Opt out is still open after the send and asks whether it is completely done: \(server.requests)")
+        XCTAssertEqual(server.sentSites, ["fx_cookie_1"])
+        done.tap()
+        let after = XCTAttachment(screenshot: app.screenshot()); after.name = "after-send"; after.lifetime = .keepAlways; add(after)
+        let finished = app.buttons["Done"].firstMatch
+        if finished.waitForExistence(timeout: 10) { finished.tap() }
+        XCTAssertTrue(app.navigationBars[domain].waitForExistence(timeout: 10),
+                      "back on the same site's page, not the next site's: \(app.debugDescription)")
+    }
+
+    /// As a user I want Solve and send, started from today's list, to stay open when I skip a site: the skip takes the site out of the list and the next site
+    /// takes its place under the open flow (2026-12-01: "it took me out of it to the details of the following site").
+    func testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite() {
+        let app = openTodaysList()
+        let start = app.buttons["verify-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let label = app.staticTexts["assisted-site"]
+        XCTAssertTrue(label.waitForExistence(timeout: 30), "Solve and send opened")
+        let first = label.label
+        app.buttons["assisted-more"].tap()
+        let skip = app.buttons["assisted-skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+        // The skip takes the site out of today's list and the next site of the kind takes its place, under the open flow.
+        let moved = NSPredicate { _, _ in label.exists && label.label != first }
+        let next = expectation(for: moved, evaluatedWith: nil)
+        let result = XCTWaiter().wait(for: [next], timeout: 30)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "after-skip"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(result, .completed, "Solve and send stays open and moves to the next site: \(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(label.exists, "and is still open a moment later: \(app.debugDescription)")
+    }
+
+    /// As a user I want to finish a batch, take another of a different kind and send it without being thrown out: each site was in my queue only because an
+    /// automatic try met a check, so sending it makes it automatic again. It left today's batch, the batch filled up with other sites, and the flow closed onto
+    /// another site's page (2026-12-01: "Today: People search 2 / 3", and "it took me out of it to the details of the following site in the next batch").
+    func testFinishingABatchAndTakingAnotherOfOneSiteKeepsMeInTheFlow() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile", "-uitest-seed-challenged", "plain-4.fixture.test,plain-5.fixture.test,plain-6.fixture.test"]
+            + server.launchArguments
+        app.launch()
+        if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
+        let change = app.buttons["goal-choose"]
+        if !app.buttons["kind-people_search"].exists, app.scrollUntilExists(change) { change.tap() }
+        let people = app.buttons["kind-people_search"]
+        XCTAssertTrue(people.waitForExistence(timeout: 5) || app.scrollUntilExists(people), "people search is offered: \(app.debugDescription)")
+        people.tap()
+        sendTodaysBatch(app, expecting: ["fx_plain_4", "fx_plain_5"])
+        let more = app.buttons["goal-more"]
+        XCTAssertTrue(app.scrollUntilExists(more), "the batch is finished and I can take another: \(app.debugDescription)")
+        let finishedShot = XCTAttachment(screenshot: app.screenshot()); finishedShot.name = "batch-finished"; finishedShot.lifetime = .keepAlways; add(finishedShot)
+        more.tap()
+        let arrests = app.buttons["kind-arrests"]
+        XCTAssertTrue(arrests.waitForExistence(timeout: 5), "arrest records are offered for the next batch")
+        arrests.tap()
+        sendTodaysBatch(app, expecting: ["fx_plain_4", "fx_plain_5", "fx_plain_6"])
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "second-batch-finished"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertTrue(app.buttons["goal-more"].waitForExistence(timeout: 10), "both batches are finished: \(app.debugDescription)")
+    }
+
+    /// The kind's briefing opens a moment after a kind is chosen; its "Let's go" is at the end of a list that loads as it scrolls.
+    private func closeBriefing(_ app: XCUIApplication) {
+        let sheet = app.navigationBars["Today's briefing"]
+        guard sheet.waitForExistence(timeout: 5) else { return }
+        let go = app.buttons["briefing-go"]
+        var swipes = 0
+        while !go.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
+        go.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the briefing closed")
+    }
+
+    /// Start today's batch from the Queue tab, send each site and say it is completely done, and come back to the Queue tab.
+    private func sendTodaysBatch(_ app: XCUIApplication, expecting sent: [String]) {
+        let start = app.buttons["today-continue"]
+        XCTAssertTrue(app.scrollUntilExists(start), "today's batch is offered: \(app.debugDescription)")
+        closeBriefing(app)
+        start.tap()
+        let go = app.buttons["verify-start"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "the batch's list opened: \(app.debugDescription)")
+        go.tap()
+        XCTAssertTrue(app.staticTexts["assisted-site"].waitForExistence(timeout: 30), "Solve and send opened")
+        let done = app.buttons.matching(identifier: "finish-done").firstMatch
+        for n in 1...(sent.count) {
+            if server.sentSites == sent { break }
+            XCTAssertTrue(done.waitForExistence(timeout: 60), "site \(n) was sent and the app asks whether it is completely done: \(server.requests) \(app.debugDescription)")
+            done.tap()
+        }
+        XCTAssertTrue(server.waitForSent(timeout: 30) { $0 == sent }, "\(server.requests)")
+        let summary = app.buttons["Done"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 30), "Solve and send stays open and ends with its summary: \(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts["assisted-site"].exists || summary.exists)
+        summary.tap()
+        XCTAssertTrue(app.buttons["verify-start"].waitForExistence(timeout: 10), "back on the batch's list, not on another site's page: \(app.debugDescription)")
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    /// The Queue tab's "Tap to verify" list of today's batch, for the seeded profile.
+    private func openTodaysList() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments
+        app.launch()
+        if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
+        let kind = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kind-'")).firstMatch
+        if kind.waitForExistence(timeout: 5) {
+            kind.tap()
+            let go = app.buttons["briefing-go"]
+            if go.waitForExistence(timeout: 5) { go.tap() }
+        }
+        let start = app.buttons["today-continue"]
+        XCTAssertTrue(app.scrollUntilExists(start), "today's batch is offered")
+        start.tap()
+        return app
+    }
+
     private func solveAndSend(_ domain: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "\(domain).fixture.test"]

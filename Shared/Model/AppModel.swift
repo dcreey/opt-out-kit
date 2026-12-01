@@ -241,6 +241,16 @@ final class AppModel: ObservableObject {
             household.setContactEmail("pat@example.com")
             household.updateAuto { $0.decidedAt = Date() }
         }
+        // UI tests: `-uitest-seed-challenged a.com,b.com`: an automatic try of each site an hour ago met a check, so the site is in the semi-automated queue
+        // until the person sends it (`OptOutMethods.classify`, `challengedBefore`).
+        if let i = args.firstIndex(of: "-uitest-seed-challenged"), args.indices.contains(i + 1) {
+            let wanted = Set(args[i + 1].split(separator: ",").map(String.init))
+            for e in directory where wanted.contains(e.domain) {
+                household.mutateProgress(for: selectedID) {
+                    $0.recordOptOutAttempt(OptOutAttempt(date: Date().addingTimeInterval(-3_600), outcome: "challenged", detail: "a Cloudflare check", source: OptOutAttempt.automatic), site: e.id)
+                }
+            }
+        }
         // UI tests: `-uitest-seed-history` gives the person months of history (`seedHistoryForTesting`) on every site but the ones the test runs
         // (`-only-domains`), and a full run log, so a test of how quick the app stays sees a returning person, not a blank one.
         if args.contains("-uitest-seed-history") {

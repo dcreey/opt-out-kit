@@ -1,0 +1,33 @@
+# A fixture broker for the end-to-end tests: its page is served by fixtures/server.py (kind 'plain'). docs/TESTING.md, 'End-to-end tests against fixture pages'.
+# Automatic (a reviewed real run confirmed it) and of a kind, so a test can put it in the semi-automated queue with a check
+# ('-uitest-seed-challenged') and see it leave the queue once the person sends it: today's batches of arrest records.
+id: 'fx_plain_6'
+domain: 'plain-6.fixture.test'
+name: 'Fixture plain 6'
+bucket: 'registry'
+tier: 'B'
+automation: 'scriptable'
+confidence: 'high'
+opt_out_url: 'http://127.0.0.1:8765/fx_plain_6/optout'
+opt_out_form:
+  page: 'http://127.0.0.1:8765/fx_plain_6/optout'
+  method: 'post'
+  action: 'http://127.0.0.1:8765/fx_plain_6/send'
+  fields:
+    - type: 'text'
+      name: 'name'
+      label: 'Full name'
+    - type: 'email'
+      name: 'email'
+      label: 'Email address'
+    - type: 'textarea'
+      name: 'message'
+      label: 'Message'
+  hops: 0
+run_check:
+  date: '2026-12-01'
+  result: 'confirmed'
+  note: 'the fixture page says the request was received.'
+about:
+  category: 'arrests'
+  summary: 'A fixture arrest records broker.'

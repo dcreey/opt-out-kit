@@ -239,6 +239,37 @@ final class SkippedSitesAppTests: XCTestCase {
 }
 
 @MainActor
+final class TodaysBatchAppTests: XCTestCase {
+    /// An automatic site whose try met a check is in the semi-automated queue; once the person sends it in Solve and send it is automatic again and leaves
+    /// the queue, but it stays in today's batch as finished, so the batch does not shrink and refill (2026-12-01: "Today: People search 2 / 3").
+    func testASiteSentByHandAfterACheckStaysInTodaysBatch() throws {
+        let model = makeModel()
+        let me = try XCTUnwrap(model.selectedPerson)
+        let site = try XCTUnwrap(model.automaticSites(for: me).first)
+        let kind = site.about?.category ?? "other"
+        // The kind's other semi-automated sites were sent yesterday, so today's batch of it starts with this site.
+        let queued = Set(model.semiQueue)
+        for e in model.directory where queued.contains(e.domain) && (e.about?.category ?? "other") == kind {
+            model.recordAttemptForTesting(OptOutAttempt(date: Date().addingTimeInterval(-86_400 * 2), outcome: "submitted", source: OptOutAttempt.byPerson), site: e.id)
+        }
+        XCTAssertFalse(model.semiQueue.contains(site.domain))
+        model.recordAttemptForTesting(OptOutAttempt(date: Date().addingTimeInterval(-600), outcome: "challenged", source: OptOutAttempt.automatic), site: site.id)
+        XCTAssertTrue(model.semiQueue.contains(site.domain), "a check puts it in the semi-automated queue")
+        model.chooseFirstKind(kind)
+        XCTAssertTrue(model.dailyGoals.verify.contains(site.domain))
+        let before = model.dailyGoals.verify.count
+
+        model.recordAssisted(site, .submitted(awaitingEmail: false), for: me)
+        XCTAssertFalse(model.semiQueue.contains(site.domain), "sent, it is automatic again")
+        let goals = model.dailyGoals
+        XCTAssertTrue(goals.verify.contains(site.domain), "but it stays in today's batch")
+        XCTAssertEqual(goals.verify.count, before)
+        XCTAssertEqual(goals.verifyDone, 1)
+        XCTAssertEqual(goals.themes.first, kind)
+    }
+}
+
+@MainActor
 final class InterruptedRunAppTests: XCTestCase {
     func testAResultIsSavedTheMomentItArrivesAndTheRunIsMarkedPendingUntilItFinishes() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ook-\(UUID()).sealed")

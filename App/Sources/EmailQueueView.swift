@@ -124,9 +124,10 @@ struct VerifyQueueView: View {
         Section {
             ForEach(ordered, id: \.id) { entry in
                 let done = finished.contains(entry.id)
-                NavigationLink {
-                    DirectoryInfoView(entry: entry)
-                } label: {
+                // A value, not a view built in the row: this list changes while the person works (a site finished moves down, a skipped one leaves and the
+                // next takes its place), and a page opened from a row that moved was rebuilt as another site, closing the Opt out flow open in it
+                // (2026-12-01). The stack's `planDestinations` opens it.
+                NavigationLink(value: PlanTask(kind: .site(entry.id), title: entry.name, domains: [entry.domain], reason: "", method: .semiAutomatic, registeredIn: [])) {
                     HStack {
                         Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundStyle(done ? Color.green : Color.secondary)
                         Text(entry.domain).font(.footnote).foregroundStyle(done ? Color.secondary : Color.primary)

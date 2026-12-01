@@ -15,8 +15,8 @@ Always free. Never tracks: no backend, everything on the device. Teaches people 
 ## What the app does
 
 - **A daily queue.** Each day the person picks one *kind* of broker to tackle (18 kinds, such as people search, ad tech, recruiting data, credit and
-  consumer reporting), ranked by how bad the worst case is and how much opting out helps. A day is a batch of up to 15 sites of that kind. Every kind has a
-  plain-language briefing with a best-case and worst-case example.
+  consumer reporting), ranked by how bad the worst case is and how much opting out helps. A day is a batch of up to 15 sites of that kind; a site finished today stays in
+  it, even one that sending moves back to the automatic group (it was there only because an automatic try met a check). Every kind has a plain-language briefing with a best-case and worst-case example.
 - **Three ways to opt out (plus manual)**, chosen per site from what was actually found:
   - *Automatic*: the app fills in and sends the form itself. Only sites whose form was seen working on a reviewed real send are in this group.
   - *Semi-automatic*: the app opens the live form and fills it in; the person clears a human check or a confirm step and presses the page's own button. The background run (below) also tries semi-automatic sites that have nothing only a person can do, and any that does not go through stays in the person's semi-automatic queue.

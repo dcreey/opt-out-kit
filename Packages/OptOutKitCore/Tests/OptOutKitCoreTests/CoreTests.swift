@@ -3361,6 +3361,36 @@ final class DailyGoalsTests: XCTestCase {
         XCTAssertEqual(none.themes, ["people_search"])
     }
 
+    func testASiteThePersonFinishedTodayStaysInTheBatchAfterItLeavesTheQueue() {
+        func kinded(_ i: Int, _ k: String) -> DirectoryEntry { var e = site(i); e.about = BrokerAbout(category: k, summary: "s"); return e }
+        // Three people search sites (s0 to s2) and three arrest records sites (s3 to s5). s0 and s1 were in the queue only because an automatic try
+        // met a check; once the person sent them, the plan makes them automatic again and they leave the queue.
+        let entries = (0..<6).map { kinded($0, $0 < 3 ? "people_search" : "background_check") }
+        let cal = Calendar(identifier: .gregorian), now = Date(), earlier = now.addingTimeInterval(-3_600)
+        var attempts: [String: [OptOutAttempt]] = [:]
+        for i in 0..<2 {
+            attempts["s\(i)"] = [OptOutAttempt(date: earlier, outcome: "challenged", source: OptOutAttempt.automatic),
+                                 OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]
+        }
+        attempts["s2"] = [OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]
+        let queue = ["s2.com", "s3.com", "s4.com", "s5.com"]
+        var g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search"], calendar: cal)
+        XCTAssertEqual(g.themes, ["people_search"])
+        XCTAssertEqual(Set(g.verify), ["s0.com", "s1.com", "s2.com"]); XCTAssertEqual(g.verifyDone, 3); XCTAssertTrue(g.verifyComplete)
+        // The batch the person took next is still there.
+        g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search", "background_check"], calendar: cal)
+        XCTAssertEqual(g.themes, ["people_search", "background_check"]); XCTAssertEqual(g.verify.count, 6); XCTAssertEqual(g.verifyDone, 3)
+        // A site the automatic run sent, or one that was never in the queue for a check, does not join the batch.
+        attempts["s0"] = [OptOutAttempt(date: earlier, outcome: "challenged"), OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.automatic)]
+        attempts["s1"] = [OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]
+        g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search"], calendar: cal)
+        XCTAssertEqual(g.verify, ["s2.com"])
+        // Tomorrow it is behind the person like any other.
+        attempts["s0"] = [OptOutAttempt(date: earlier, outcome: "challenged"), OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]
+        g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now.addingTimeInterval(86_400), calendar: cal)
+        XCTAssertFalse(g.verify.contains("s0.com"))
+    }
+
     func testASiteWithNoEmailAddressStillCountsForTheGoal() {
         let entries = [site(0, email: false), site(1)]
         let g = DailyGoals.build(queue: entries.map(\.domain), entries: entries, attempts: [:])

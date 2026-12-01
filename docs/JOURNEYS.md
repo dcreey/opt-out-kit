@@ -110,6 +110,8 @@ Each line: the story, the test, what it proves.
 | **I copy my details when a form needs them** | `testMyDataIsInTheMenu...` | "My data" lists my email and my advertising ID to copy |
 | **The app asks "Was this sent?" when it is unsure** | `testAConfirmationNobodyPressed...` | The alert is shown and can be answered No |
 | **The first time, a walkthrough explains guided sites; I can page through or skip it** | `testTheFirstGuidedFlowOpensWithAWalkthrough...` | Shown once, before the first site, with the email follow-ups explained |
+| **I finish today's batch, take another of one site, and send it** | `FixtureJourneyUITests.testFinishingABatchAndTakingAnotherOfOneSiteKeepsMeInTheFlow` (fixture brokers `plain-4` to `plain-6`, seeded with a check by `-uitest-seed-challenged`) | Sites sent by hand that sending makes automatic again stay in the batch: it is finished, the next batch is the kind I chose, and Solve and send ends on its summary and the batch's list, not on another site's page |
+| **I open a site from today's list and send it; I start the list and skip a site** | `testASiteOpenedFromTodaysListStaysOpenWhileISendIt`, `testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite` | The list changing under an open flow (a site moving down, one leaving and the next taking its place) does not close it |
 
 ### Hand-written guides (Spokeo, FastPeopleSearch, PeopleConnect)
 

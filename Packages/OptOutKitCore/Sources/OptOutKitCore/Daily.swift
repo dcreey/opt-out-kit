@@ -27,6 +27,7 @@ public struct DailyGoals: Equatable, Sendable {
                              batches: Int = 1, chosen: [String] = [], parked: Set<String> = [], calendar: Calendar = .current) -> DailyGoals {
         let byDomain = Dictionary(entries.map { ($0.domain, $0) }, uniquingKeysWith: { a, _ in a })
         func doneBeforeToday(_ id: String, _ dates: [Date]) -> Bool { dates.contains { !calendar.isDate($0, inSameDayAs: now) } }
+        let queue = finishedTodayOffQueue(queue: queue, entries: entries, attempts: attempts, now: now, calendar: calendar) + queue
 
         // A site finished on an earlier day is behind us; today's list is the next sites, plus anything finished today.
         // A request still holds until it is due to be repeated (6 to 12 months, or never for opt-outs that last): once due, the site is back in the queue.
@@ -61,6 +62,20 @@ public struct DailyGoals: Equatable, Sendable {
         let verifyDone = todays.filter { e in (attempts[e.id] ?? []).contains { $0.wasSubmitted && calendar.isDate($0.date, inSameDayAs: now) } }.count
 
         return DailyGoals(verify: todays.map(\.domain), verifyDone: verifyDone, batches: max(1, batches, chosen.count), themes: themes)
+    }
+
+    /// Sites the person sent themselves today that have left the semi-automated queue since: a site that was there only because an automatic try met a
+    /// check or did not go through (`OptOutMethods.classify`'s `challengedBefore`, `failedBefore`) is automatic again once the person's send is its latest
+    /// attempt. Without them a finished site dropped out of today's batch, so the count went down, the next sites of the kind slid in and a batch the person
+    /// took after it was lost ("Today: People search 2 / 3" after finishing people search and taking arrest records, 2026-12-01).
+    static func finishedTodayOffQueue(queue: [String], entries: [DirectoryEntry], attempts: [String: [OptOutAttempt]], now: Date, calendar: Calendar) -> [String] {
+        let queued = Set(queue)
+        return entries.filter { e in
+            guard !queued.contains(e.domain), let list = attempts[e.id],
+                  let i = list.firstIndex(where: { $0.wasSubmitted && $0.source == OptOutAttempt.byPerson && calendar.isDate($0.date, inSameDayAs: now) }),
+                  i > 0 else { return false }
+            return ["challenged", "failed", "rejected"].contains(list[i - 1].outcome)
+        }.map(\.domain)
     }
 
     /// How many sites still wait in each kind of broker (sites already finished do not count), in the default order. The person picks from these.

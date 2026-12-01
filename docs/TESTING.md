@@ -416,6 +416,8 @@ Notes about how a test works live in the test file itself. This is the list of w
 | Reading a confirmation page | Real thanks and receipts count; plain "thanks" and hidden templates do not | `LooksFinishedTests`, `EmailFollowUpWordingTests`, the `errorpage` and `slow` journeys | Mac / Sim |
 | Real web view against a local page | Fills, waits for the person, sends, reads the result | `FixtureJourneyUITests.testSolveAndSendFillsTheFormWaitsForMyCheckThenSendsAndMovesOn` (fixture broker) | Sim |
 | Today's queue | Only sites the app can fill and has not sent to recently | `ScreenHelperTests.testTheAppModelQueuesOnlySitesItCanFillAndHasNotSentRecently` | Mac |
+| Today's list changing under an open flow | A site opened from today's list stays open while it is sent; Solve and send started from the list stays open when a skip takes a site out and the next takes its place; a batch of sites that sending makes automatic again is finished, and the batch taken after it is the kind chosen | `FixtureJourneyUITests.testASiteOpenedFromTodaysListStaysOpenWhileISendIt`, `testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite`, `testFinishingABatchAndTakingAnotherOfOneSiteKeepsMeInTheFlow` (fixture brokers); the batch rule: `DailyGoalsTests`, `TodaysBatchAppTests` | Sim / Mac |
+| A site sent by hand after a check stays in today's batch | It is automatic again and leaves the queue, but stays in the batch as finished: the count, the kind and a batch taken after it do not change | `DailyGoalsTests.testASiteThePersonFinishedTodayStaysInTheBatchAfterItLeavesTheQueue`, `TodaysBatchAppTests.testASiteSentByHandAfterACheckStaysInTodaysBatch` | Mac |
 
 ### Skipped sites coming back
 
