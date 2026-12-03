@@ -80,6 +80,120 @@ final class SolveAndSendUITests: UITestCase {
         XCTAssertTrue(app.buttons["assisted-maid"].exists, "the advertising ID (MAID) is offered too")
     }
 
+    /// 2026-12-03: a page showed "send an email to support@cinqdi.com", an address we had not found. The person types it and gets the same prepared message.
+    func testIEmailAnAddressIFoundOnThePageAndTheSiteIsDone() {
+        let app = XCUIApplication()
+        app.launchArguments = holding()
+        app.launch()
+        let site = app.staticTexts["assisted-site"]
+        XCTAssertTrue(site.waitForExistence(timeout: 20))
+        let first = site.label
+        app.buttons["assisted-more"].tap()
+        let item = app.buttons["assisted-email-address"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the menu offers an address I found")
+        item.tap()
+        let ask = app.alerts["Email an address I found"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "I am asked for the address: \(app.debugDescription)")
+        let box = ask.textFields.firstMatch
+        box.tap(); box.typeText("support@noform-1.fixture.test")
+        ask.buttons.matching(identifier: "Write the email").firstMatch.tap()
+        // The simulator has no Mail account, so the message opens as a mail link and the app asks whether I sent it.
+        let asked = app.alerts["Did you send it?"]
+        XCTAssertTrue(asked.waitForExistence(timeout: 10), "the message was handed to a mail app: \(app.debugDescription)")
+        asked.buttons["Yes, I sent it"].tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", first), object: site)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 15), .completed, "the site counts as done and the next one is open")
+        XCTAssertTrue(server.sentSites.isEmpty, "no form was sent: the email was the request")
+    }
+
+    /// Fill the form again reads the page the way opening the site does (2026-12-03): I went on to another page myself, its form appears only after a "Delete my
+    /// data" button, and Fill again finds and fills it. Before, it only glanced at the page as it stood, so it filled nothing.
+    func testFillAgainOnAPageIWentToFindsAndFillsItsFormLikeOpeningTheSite() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "movedform-1.fixture.test", "-assisted-no-send"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["assisted-site"].waitForExistence(timeout: 20))
+        let next = app.webViews.links["Next page"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "the opt-out page, with no form, is held for me: \(app.debugDescription)")
+        next.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Your privacy choices"].waitForExistence(timeout: 10), "I am on the next page")
+        app.buttons["assisted-more"].tap()
+        let again = app.buttons["assisted-fill-again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "Fill the form again is in the menu")
+        again.tap()
+        let name = app.webViews.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "the form behind Delete my data is open: \(app.debugDescription)")
+        let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS 'Pat'"), object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 20), .completed, "my name is filled in: \(String(describing: name.value))")
+    }
+
+    /// Fill the form again on the same page, once a form is there that the app's first look did not see: one the page builds 20 seconds after it opened
+    /// (`lateform`), and one I bring up myself with a button the app never presses (`revealform`). Fill again finds and fills it.
+    func testFillAgainFillsAFormThatAppearedLaterOrThatIBroughtUpMyself() {
+        for site in ["lateform", "revealform"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "\(site)-1.fixture.test", "-assisted-no-send"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["assisted-site"].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.webViews.staticTexts["Privacy requests"].waitForExistence(timeout: 30), "\(site): the page, with no form yet, is held for me: \(app.debugDescription)")
+            fillAgainFindsTheForm(app, site: site, menu: "assisted-more", again: "assisted-fill-again")
+            XCTAssertTrue(server.sentSites.isEmpty, "\(site): nothing is sent")
+            app.terminate()
+        }
+    }
+
+    /// A page still loading after the app's 15 s that already shows its text, and holds no form, is shown to me as it is with Next site and Skip (2026-12-03:
+    /// "a lot of loading and then stopping and moving on"). Before, it was skipped as "would not load".
+    func testASlowPageWithNoFormIsShownToMeAsItIsNotSkipped() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "slowload-1.fixture.test"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["assisted-site"].waitForExistence(timeout: 20))
+        let text = app.webViews.staticTexts["Opt out of fx_slowload_1"]
+        XCTAssertTrue(text.waitForExistence(timeout: 90), "the page is shown as it is: \(app.debugDescription)")
+        XCTAssertTrue(app.buttons["assisted-next"].exists, "I can move on with Next site")
+        app.buttons["assisted-more"].tap()
+        XCTAssertTrue(app.buttons["assisted-skip"].waitForExistence(timeout: 5), "and skip it from the menu")
+        XCTAssertTrue(server.sentSites.isEmpty, "nothing is sent")
+    }
+
+    /// A site that answers "403 Forbidden" (targetsmart.com, 2026-12-03) is not a page to work on: it is not shown as one with no form, and the run says the
+    /// site refused this phone.
+    func testASiteThatRefusesThePhoneIsNotShownAndSaysWhy() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "refused-1.fixture.test"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["assisted-summary"].waitForExistence(timeout: 90), "the run ends without holding the page: \(app.debugDescription)")
+        XCTAssertFalse(app.webViews.staticTexts["Access denied"].exists, "the refusal page is not shown to me")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "would not show its page")).firstMatch.exists, "the reason is the site refusing this phone")
+        XCTAssertTrue(server.sentSites.isEmpty, "nothing is sent")
+    }
+
+    /// I press the page's own Send and nothing comes of it (MissionWired's HubSpot form, 2026-12-03). The app says so; and when the page shows an error far
+    /// above the button, the app says what it is. The guide opens to say it even when I rolled it up.
+    func testWhenMyPressOnThePagesButtonComesToNothingTheAppSaysWhatTheErrorIsOrThatNothingHappened() {
+        for (site, words) in [("silentsend", "Nothing happened when you pressed"), ("errorabove", "Please enter a valid email address.")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "\(site)-1.fixture.test"]
+            app.launch()
+            let submit = app.webViews.buttons["Submit request"]
+            XCTAssertTrue(submit.waitForExistence(timeout: 60), "\(site): the form is on screen: \(app.debugDescription)")
+            // The app pressed Send itself and saw nothing come of it; then I press it.
+            XCTAssertTrue(app.buttons["assisted-mark-done"].waitForExistence(timeout: 60), "\(site): the app's own send ended: \(app.debugDescription)")
+            let collapse = app.buttons["guide-collapse"]
+            if collapse.waitForExistence(timeout: 5) { collapse.tap() }
+            var taps = 0
+            while taps < 3, !submit.isHittable { app.swipeUp(); taps += 1 }
+            submit.tap()
+            let notice = app.staticTexts.matching(identifier: "assisted-notice").firstMatch
+            let said = NSPredicate(format: "label CONTAINS %@", words)
+            let seen = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: said, object: notice)], timeout: 40) == .completed
+            XCTAssertTrue(seen, "\(site): the app says \"\(words)\": \(app.debugDescription)")
+            XCTAssertTrue(server.sentSites.isEmpty, "\(site): nothing reached the site")
+            app.terminate()
+        }
+    }
+
     func testAConfirmationNobodyPressedAnythingForAsksWasThisSent() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + ["-semi-domains", "selfconfirm-1.fixture.test"]
@@ -126,4 +240,23 @@ final class SolveAndSendUITests: UITestCase {
         app.buttons["guided-intro-skip"].tap()
         XCTAssertTrue(app.buttons["show-guided-intro"].waitForExistence(timeout: 5), "back on About")
     }
+}
+
+/// Brings the form up (`revealform`: I tap its button; `lateform`: it builds itself 20 seconds in), then taps Fill the form again and checks my name went in.
+/// Shared by Solve and send and the guided steps.
+func fillAgainFindsTheForm(_ app: XCUIApplication, site: String, menu: String, again: String, file: StaticString = #filePath, line: UInt = #line) {
+    if site == "revealform" {
+        let reveal = app.webViews.buttons["I would like to make a request"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 20), "\(site): the page's own button is there", file: file, line: line)
+        reveal.tap()
+    }
+    let name = app.webViews.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 40), "\(site): the form is on the page: \(app.debugDescription)", file: file, line: line)
+    XCTAssertFalse((name.value as? String ?? "").contains("Pat"), "\(site): nothing filled it before I asked", file: file, line: line)
+    app.buttons[menu].tap()
+    let button = app.buttons[again]
+    XCTAssertTrue(button.waitForExistence(timeout: 5), "\(site): Fill the form again is in the menu", file: file, line: line)
+    button.tap()
+    let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS 'Pat'"), object: name)
+    XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 20), .completed, "\(site): my name is filled in: \(String(describing: name.value))", file: file, line: line)
 }

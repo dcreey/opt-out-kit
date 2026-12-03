@@ -147,6 +147,8 @@ final class FixtureJourneyUITests: UITestCase {
         XCTAssertTrue(people.waitForExistence(timeout: 5) || app.scrollUntilExists(people), "people search is offered: \(app.debugDescription)")
         people.tap()
         sendTodaysBatch(app, expecting: ["fx_plain_4", "fx_plain_5"])
+        // The day's "Welcome back" summary opens once there is something to sum up, here after the first sends; it is not what this journey is about.
+        if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
         let more = app.buttons["goal-more"]
         XCTAssertTrue(app.scrollUntilExists(more), "the batch is finished and I can take another: \(app.debugDescription)")
         let finishedShot = XCTAttachment(screenshot: app.screenshot()); finishedShot.name = "batch-finished"; finishedShot.lifetime = .keepAlways; add(finishedShot)
@@ -154,6 +156,10 @@ final class FixtureJourneyUITests: UITestCase {
         let arrests = app.buttons["kind-arrests"]
         XCTAssertTrue(arrests.waitForExistence(timeout: 5), "arrest records are offered for the next batch")
         arrests.tap()
+        closeBriefing(app)
+        // The card is about the new batch: its kind and its own count, not "Today: People search" with both batches counted (2026-12-03).
+        XCTAssertTrue(app.staticTexts["Today: Arrest and court records"].waitForExistence(timeout: 5), "the card names the new batch: \(app.debugDescription)")
+        XCTAssertFalse(app.staticTexts["Today: People search"].exists, "the card no longer names the first batch")
         sendTodaysBatch(app, expecting: ["fx_plain_4", "fx_plain_5", "fx_plain_6"])
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "second-batch-finished"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(app.buttons["goal-more"].waitForExistence(timeout: 10), "both batches are finished: \(app.debugDescription)")

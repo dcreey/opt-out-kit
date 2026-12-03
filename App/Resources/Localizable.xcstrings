@@ -8281,6 +8281,29 @@
     }
    }
   },
+  "Email an address I found": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Écrire à une adresse trouvée"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Escribir a una dirección que encontré"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "An eine gefundene Adresse schreiben"
+     }
+    }
+   }
+  },
   "Email links": {
    "extractionState": "manual",
    "localizations": {
@@ -15940,6 +15963,29 @@
     }
    }
   },
+  "Nothing happened when you pressed the page's button. A VPN or content blocker can stop a site's form: try again with it off, write the email instead, or tap Mark as done if you are sure it went.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Rien ne s'est passé quand vous avez appuyé sur le bouton de la page. Un VPN ou un bloqueur de contenu peut bloquer le formulaire d'un site : réessayez sans, écrivez l'e-mail à la place, ou touchez « Marquer comme terminé » si vous êtes sûr qu'il est parti."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "No pasó nada al pulsar el botón de la página. Una VPN o un bloqueador de contenido puede impedir el formulario de un sitio: inténtelo de nuevo sin él, escriba el correo en su lugar o toque Marcar como hecho si está seguro de que se envió."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Beim Tippen auf die Schaltfläche der Seite ist nichts passiert. Ein VPN oder Inhaltsblocker kann das Formular einer Website aufhalten: Versuchen Sie es ohne, schreiben Sie stattdessen die E-Mail oder tippen Sie auf „Als erledigt markieren“, wenn Sie sicher sind, dass sie raus ist."
+     }
+    }
+   }
+  },
   "Nothing has been accepted for you yet.": {
    "extractionState": "manual",
    "localizations": {
@@ -20770,6 +20816,29 @@
     }
    }
   },
+  "Send an email instead": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Envoyer plutôt un e-mail"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Enviar un correo en su lugar"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Stattdessen eine E-Mail senden"
+     }
+    }
+   }
+  },
   "Send forms for me by default": {
    "extractionState": "manual",
    "localizations": {
@@ -24933,6 +25002,29 @@
     }
    }
   },
+  "The page says: \"%@\". Fix that in the page (it may be further up) and press its button again.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La page indique : « %@ ». Corrigez cela dans la page (peut-être plus haut) et appuyez de nouveau sur son bouton."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La página dice: «%@». Corríjalo en la página (puede estar más arriba) y vuelva a pulsar su botón."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Die Seite meldet: „%@“. Korrigieren Sie das auf der Seite (vielleicht weiter oben) und tippen Sie erneut auf ihre Schaltfläche."
+     }
+    }
+   }
+  },
   "The page shows a confirmation, but we did not see you press anything. If the page sent it, or you sent it, choose Yes.": {
    "extractionState": "manual",
    "localizations": {
@@ -27601,6 +27693,29 @@
     }
    }
   },
+  "Type the address the site gives for privacy requests. We write the same message and open it in your mail app for you to send.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Saisissez l'adresse que le site indique pour les demandes de confidentialité. Nous rédigeons le même message et l'ouvrons dans votre application de messagerie pour que vous l'envoyiez."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Escribe la dirección que el sitio indica para las solicitudes de privacidad. Redactamos el mismo mensaje y lo abrimos en tu aplicación de correo para que lo envíes."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Gib die Adresse ein, die die Website für Datenschutzanfragen nennt. Wir schreiben dieselbe Nachricht und öffnen sie in deiner Mail-App, damit du sie sendest."
+     }
+    }
+   }
+  },
   "Under 18": {
    "extractionState": "manual",
    "localizations": {
@@ -30104,6 +30219,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "Weltweit"
+     }
+    }
+   }
+  },
+  "Write the email": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Rédiger l'e-mail"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Escribir el correo"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "E-Mail schreiben"
      }
     }
    }

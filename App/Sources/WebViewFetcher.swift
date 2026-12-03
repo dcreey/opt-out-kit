@@ -573,6 +573,17 @@ extension WebViewSession {
     /// How many times the person pressed a button, link or Enter on the page (this page load), or nil if it cannot be read.
     func userPresses() async -> Int? { (try? await webView.evaluateJavaScript("window.__ookPress||0")) as? Int }
 
+    /// The error messages the page shows anywhere, the form's frame included (`page-errors`).
+    func pageErrors() async -> [String] {
+        let js = PageScript.source("page-errors")
+        var found: [String] = []
+        for frame in [nil] + (activeFrame.map { [$0] } ?? []) {
+            let raw = (frame == nil ? try? await webView.evaluateJavaScript(js) : try? await webView.evaluateJavaScript(js, in: frame, contentWorld: .page)) as? String
+            found += (raw?.data(using: .utf8)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        }
+        return Array(found.prefix(3))
+    }
+
     func pageChanged() async -> Bool {
         let js = PageScript.source("page-changed")
         var changed = (try? await webView.evaluateJavaScript(js)) as? Bool ?? false

@@ -35,3 +35,5 @@ languages:
   list: ['en']
   pages: {}
   checked: '2026-10-26'
+contact_email: 'support@cinqdi.com'
+contact_email_source: 'page'

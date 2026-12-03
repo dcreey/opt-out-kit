@@ -73,6 +73,10 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 SCROLLS.append({**fields, 'at': str(time.time())})
             return self.send(200, 'ok', 'text/plain')
+        if parts == ['__slow']:
+            # An image that takes 60 s (kind 'slowload'): the page's text shows at once, but the page is still loading after the app's 15 s budget.
+            time.sleep(60)
+            return self.send(200, '', 'image/gif')
         if parts == ['__ping']:
             site = parse_qs(urlsplit(self.path).query).get('site', [''])[0]
             with LOCK:

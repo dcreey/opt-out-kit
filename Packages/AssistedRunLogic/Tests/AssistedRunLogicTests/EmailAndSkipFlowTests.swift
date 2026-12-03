@@ -44,7 +44,7 @@ final class EmailAndSkipFlowTests: XCTestCase {
     @MainActor private final class Driver: AssistedDriver {
         var pages: [String: FakePage]; var noForm: Set<String>; var discovered: [String: String]
         init(_ pages: [String: FakePage], noForm: Set<String> = [], discovered: [String: String] = [:]) { self.pages = pages; self.noForm = noForm; self.discovered = discovered }
-        func discoveredEmail(for form: OptOutForm) -> String? { discovered[form.page.host ?? ""] }
+        func discoveredEmail(for form: OptOutForm, siteDomain: String) -> String? { discovered[form.page.host ?? ""] }
         func prepare(_ form: OptOutForm, plan: FillPlan) async -> AssistedPage? { pages[form.page.host ?? ""] }
         func failureReason(for form: OptOutForm) -> String? { noForm.contains(form.page.host ?? "") ? "noform" : nil }
     }
@@ -612,6 +612,12 @@ final class ContactEmailPickerTests: XCTestCase {
     func testBrokenAndRepeatedAddressesAreIgnored() {
         XCTAssertNil(ContactEmailPicker.best(["not an address", "a@b", "@redidata.com"], pageHost: "redidata.com"))
         XCTAssertEqual(ContactEmailPicker.best(["Contact@RediData.com.", "contact@redidata.com"], pageHost: "redidata.com"), "contact@redidata.com")
+    }
+    func testTheSitesOwnDomainCountsOnAParentCompanysPage() {
+        // mvdigitalgroup.com's policy, the opt-out page of cinqdi.com, says "please send an email to support@cinqdi.com" (2026-12-03).
+        XCTAssertEqual(ContactEmailPicker.best(["support@cinqdi.com"], pageHost: "www.mvdigitalgroup.com", siteDomain: "cinqdi.com"), "support@cinqdi.com")
+        XCTAssertNil(ContactEmailPicker.best(["support@cinqdi.com"], pageHost: "www.mvdigitalgroup.com"), "without the site's domain only the page's counts")
+        XCTAssertNil(ContactEmailPicker.best(["help@zendesk.com"], pageHost: "www.mvdigitalgroup.com", siteDomain: "cinqdi.com"))
     }
     func testTwoPartSuffixesAreHandled() {
         XCTAssertEqual(ContactEmailPicker.best(["privacy@acme.co.uk"], pageHost: "www.acme.co.uk"), "privacy@acme.co.uk")

@@ -27,6 +27,14 @@ public struct EmailBatch: Identifiable, Equatable, Sendable {
         return out
     }
 
+    /// The message to one site at an address the person typed (one they saw on its page that we did not find, 2026-12-03: support@cinqdi.com), or nil when
+    /// what they typed is not an address. The same message as for an address on file: only the To line differs.
+    public static func typed(_ address: String, for entry: DirectoryEntry) -> EmailBatch? {
+        guard let a = ContactEmail.cleaned(address), ContactEmail.isValid(a) else { return nil }
+        var e = entry; e.contactEmail = a
+        return single(entries: [e]).first
+    }
+
     public static func build(entries: [DirectoryEntry]) -> [EmailBatch] {
         var order: [String] = [], map: [String: EmailBatch] = [:]
         for e in entries {

@@ -19,13 +19,18 @@ struct WebAssistedDriver: AssistedDriver {
     var htmlOverride: String?
     private static var reasons: [String: String] = [:]
     func failureReason(for form: OptOutForm) -> String? { Self.reasons[form.page.absoluteString] }
-    func discoveredEmail(for form: OptOutForm) -> String? { Self.foundEmails[form.page.absoluteString] }
-    private static var foundEmails: [String: String] = [:]
+    func discoveredEmail(for form: OptOutForm, siteDomain: String) -> String? {
+        Self.foundEmails[form.page.absoluteString].flatMap { ContactEmailPicker.best($0, pageHost: form.page.host ?? "", siteDomain: siteDomain) }
+    }
+    /// Every address on a page with no form, by page; the site's own domain is known only to the runner, so the pick is made when it asks.
+    private static var foundEmails: [String: [String]] = [:]
     /// When set, the form is found on the live page and filled from these details (the stored crawl is only a hint).
     var person: Person?
     var advertisingID: String?
     /// Accepts a site's "I agree" prompt for the person when they allowed it; nil means the person always does.
     var termsPolicy: TermsPolicy?
+    /// A person is looking (Solve and send): a page with no form is kept open to show them. The background run, which has nobody to show it to, closes it.
+    var showsPagesToPerson = false
 
     /// What a form looks like, to tell one from another when the page changes under the person.
     static func signature(_ form: LiveForm) -> String { form.fields.filter(\.visible).map { $0.label + "/" + $0.type }.joined(separator: "|") }
@@ -42,32 +47,70 @@ struct WebAssistedDriver: AssistedDriver {
     func prepare(_ form: OptOutForm, plan: FillPlan) async -> AssistedPage? { await prepare(form, plan: plan, listingURL: nil) }
 
     func prepare(_ form: OptOutForm, plan: FillPlan, listingURL: URL?) async -> AssistedPage? {
-        let session = WebViewSession.make()
         Self.reasons[form.page.absoluteString] = nil; Self.foundEmails[form.page.absoluteString] = nil
+        guard let session = await open(form.page) else { return nil }
+        return await prepareLoaded(session: session, form: form, plan: plan, listingURL: listingURL)
+    }
+
+    /// Loads a site's page for the person, or nil when there is nothing to show. A page still loading after 15 seconds that already shows something (a slow
+    /// privacy portal, an image or script that never arrives) is worked with as it is: before 2026-12-03 it was skipped as "would not load" after a long wait,
+    /// though the person could have used it.
+    private func open(_ url: URL) async -> WebViewSession? {
+        let session = WebViewSession.make()
         do {
-            if let htmlOverride { try await session.loadHTML(htmlOverride) } else { try await session.load(URLRequest(url: form.page), within: 15) }
-        } catch { NSLog("OOK load failed %@: %@", form.page.absoluteString, "\(error)"); session.close(); return nil }
+            if let htmlOverride { try await session.loadHTML(htmlOverride) } else { try await session.load(URLRequest(url: url), within: 15) }
+        } catch {
+            let shown = await session.visibleText().trimmingCharacters(in: .whitespacesAndNewlines)
+            guard shown.count >= Self.enoughToShow else { NSLog("OOK load failed %@: %@", url.absoluteString, "\(error)"); session.close(); return nil }
+            NSLog("OOK slow page kept %@ (%ld characters showing)", url.absoluteString, shown.count)
+        }
         await session.settlePage(maxWait: 10)
+        // A site that refused this phone ("403 Forbidden", a firewall's "Access denied") or a page that is gone is nothing to show the person or to read a form or
+        // an address from (the address on a firewall's page is the firewall company's): its reason is kept and the page closed (2026-12-03, targetsmart.com).
+        // A firewall's human check is shown: the person can solve it.
+        if let why = await Self.unusable(session) {
+            NSLog("OOK page unusable %@: %@", url.absoluteString, why); Self.reasons[url.absoluteString] = why; session.close(); return nil
+        }
         _ = await session.denyCookies()
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         _ = await session.denyCookies()
         await session.hideConsentOverlays()
-        return await prepareLoaded(session: session, form: form, plan: plan, listingURL: listingURL)
+        return session
+    }
+    /// Why a loaded page cannot be used (`FormRun.pageRefused` or `FormRun.pageGone`), or nil when it can (a human check can: it is the person's to solve;
+    /// a site that is down for now, 503, is shown too).
+    private static func unusable(_ session: WebViewSession) async -> String? {
+        if let refused = await session.accessRefused() { if case .challenged = refused { return nil }; return FormRun.pageRefused }
+        // Only a page that says it is gone (404, 410): a site that is down for now (503) is still shown, with Next site and Skip.
+        return [404, 410].contains(session.httpStatus) ? FormRun.pageGone : nil
+    }
+    /// How much text a page that has not finished loading must show to be used: a heading and a sentence, not a blank or "Loading…" page.
+    static let enoughToShow = 40
+
+    /// Pages that loaded but held no form, kept open for Solve and send to show the person (`prepareHeld`) rather than closed and loaded a second time
+    /// (2026-12-03: "a lot of loading and then stopping"). A few at most: the next site is loaded while the person works on this one.
+    private static var heldOpen: [(url: String, page: WebAssistedPage)] = []
+    private static func keepHeld(_ page: WebAssistedPage, for url: String) {
+        heldOpen.removeAll { if $0.url == url { $0.page.session.close(); return true }; return false }
+        heldOpen.append((url, page))
+        while heldOpen.count > 3 { heldOpen.removeFirst().page.session.close() }
+    }
+    private static func takeHeld(_ url: String) -> WebAssistedPage? {
+        guard let i = heldOpen.firstIndex(where: { $0.url == url }) else { return nil }
+        return heldOpen.remove(at: i).page
     }
 
     /// A site with no readable form, or one nothing of the person's may be put into: the page is loaded and kept open. `fillNothing` shows it as it is (no terms are accepted, nothing is
     /// clicked or filled); otherwise it is clicked through to a request form when one hides behind a button, filled as far as it can be, and held for the person to finish.
+    /// A page the first try already opened and found no form on is shown as it is, not loaded again.
     func prepareHeld(_ form: OptOutForm, plan: FillPlan, fillNothing: Bool) async -> AssistedPage? {
-        let session = WebViewSession.make()
-        Self.reasons[form.page.absoluteString] = nil; Self.foundEmails[form.page.absoluteString] = nil
-        do {
-            if let htmlOverride { try await session.loadHTML(htmlOverride) } else { try await session.load(URLRequest(url: form.page), within: 15) }
-        } catch { NSLog("OOK load failed %@: %@", form.page.absoluteString, "\(error)"); session.close(); return nil }
-        await session.settlePage(maxWait: 10)
-        _ = await session.denyCookies()
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        _ = await session.denyCookies()
-        await session.hideConsentOverlays()
+        let key = form.page.absoluteString
+        if !fillNothing, let held = Self.takeHeld(key) {
+            await held.session.scrollChallengeIntoView()
+            return held
+        }
+        Self.reasons[key] = nil; Self.foundEmails[key] = nil
+        guard let session = await open(form.page) else { return nil }
         if fillNothing { return WebAssistedPage(session: session, plan: FillPlan(values: [], verdict: .ready)) }
         return await prepareLoaded(session: session, form: form, plan: plan, holdWithoutForm: true)
     }
@@ -79,54 +122,75 @@ struct WebAssistedDriver: AssistedDriver {
         let page = WebAssistedPage(session: session, plan: plan)
         page.termsPolicy = termsPolicy
         if let person {
-            if advanceOnlyWithoutForm {
-                if LiveFormPicker.pick(await session.discoverFormsDeep(), pageContext: await session.pageContext()) == nil { _ = await session.advanceToRequestForm(loose: true) }
-            } else { _ = await session.advanceToRequestForm() }
-            if await session.chooseNameTab() { try? await Task.sleep(nanoseconds: 600_000_000) }
-            if await session.chooseRightsPicker() { try? await Task.sleep(nanoseconds: 800_000_000) }
-            var found = await session.discoverFormsDeep()
-            // No form yet, only menus that open it ("select your country of residence", then "select your state", then the request buttons: choreograph.com):
-            // they are answered (the person's country and state), the request is chosen ("delete and opt out"), and the page is read again.
-            if LiveFormPicker.pick(found, pageContext: await session.pageContext()) == nil,
-               await session.chooseCustomMenus(state: USStates.name(for: person.currentAddress?.state ?? "")) > 0 {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if session.stateNotOffered == nil, await session.advanceToRequestForm() != nil { await session.settlePage(maxWait: 8) }
-                found = await session.discoverFormsDeep()
-            }
-            // Only a form for a later step is showing (its email box is switched off): the page's intro button opens the real one.
-            if LiveFormPicker.pick(found, pageContext: await session.pageContext()) == nil, found.contains(where: { $0.fields.contains { $0.type == "email" && $0.disabled == true } }),
-               await session.pressIntroNext() { found = await session.discoverFormsDeep() }
-            guard let live = LiveFormPicker.pick(found, pageContext: await session.pageContext()) else {
+            // Fill the form again reads the page with this same reader and the same settings (`WebAssistedPage.fillAgain`).
+            page.reader = FormReader(driver: self, person: person, listingURL: listingURL, advanceOnlyWithoutForm: advanceOnlyWithoutForm)
+            let (live, found) = await adoptForm(on: page, session: session, pageURL: form.page, person: person, listingURL: listingURL, advanceOnlyWithoutForm: advanceOnlyWithoutForm)
+            if live == nil {
                 Self.reasons[form.page.absoluteString] = "noform"
                 // No form and (perhaps) no address on file: an address on the page itself can still be offered.
-                Self.foundEmails[form.page.absoluteString] = ContactEmailPicker.best(await session.pageEmails(), pageHost: form.page.host ?? "")
+                Self.foundEmails[form.page.absoluteString] = await session.pageEmails()
                 NSLog("OOK no form %@: %@", form.page.absoluteString, found.map { "[\($0.fields.filter(\.visible).map(\.label).joined(separator: ",")) | \($0.buttons.joined(separator: ","))]" }.joined(separator: " "))
                 if holdWithoutForm { await session.scrollChallengeIntoView(); return page }          // the person works on the page itself; nothing is sent for them
-                if !keepOpenWithoutForm { session.close() }
+                // Solve and send shows it to the person next (`prepareHeld`) when it has no address to write to instead: kept open, not loaded again.
+                if !keepOpenWithoutForm { if showsPagesToPerson { Self.keepHeld(page, for: form.page.absoluteString) } else { session.close() } }
                 return nil
             }
-            // Only a form that asks for the phone's advertising ID makes the app ask the person (once) for permission to read it.
-            let liveForm = live.asOptOutForm(page: form.page)
-            var adID = advertisingID
-            if adID == nil, AdvertisingID.isAsked(by: liveForm.fields) { adID = await AdvertisingID.current() }
-            var livePlan = FormFiller.plan(for: liveForm, signals: nil, person: person, listingURL: listingURL, advertisingID: adID)
-            // A step of only choices has nothing to type: its choices are made below and Next opens the step with the boxes.
-            if LiveFormPicker.isChoiceStep(live) || LiveFormPicker.isChoiceOnlyRequest(live) { livePlan = FillPlan(values: [], verdict: .ready) }
-            page.noteStep(live)
-            // Whatever the plan says the person must do (tick a consent box, type a missing detail), the page is shown with everything else filled in:
-            // the runner waits for them at that step. Closing the page here made such sites look like they "would not load".
-            page.useLive(form: live.token, plan: livePlan, ownerMayConfirm: person.mayConfirmOwnIdentity(), stateName: USStates.name(for: person.currentAddress?.state ?? ""))
-            if case .ready = livePlan.verdict {} else { NSLog("OOK plan needs the person %@: %@", form.page.absoluteString, "\(livePlan.verdict)") }
-            page.remember(person: person, advertisingID: adID, listingURL: listingURL, page: form.page, signature: Self.signature(live))
-            // The page's other opt-out forms, in page order: each is filled and sent after this one.
-            let context = await session.pageContext()
-            page.queueMoreForms(found.filter { $0.token != live.token && LiveFormPicker.isDedicatedOptOut($0, pageContext: context) })
         }
         await page.refill()
         if let token = page.currentFormToken { await session.scrollFormIntoView(token: token) }
         await session.scrollChallengeIntoView()
         return page
     }
+
+    /// Finds the opt-out form on the page as it is now and makes it `page`'s form, with what goes in each box. Opening a site and Fill the form again both use
+    /// this, so a page is read the same way by both: before 2026-12-03 Fill again only glanced at the page (no clicks, no wait for frames, a form not seen before
+    /// preferred over the best one), so after the person opened a new page or made a form appear it could fill the wrong form or none. Returns the form picked
+    /// (nil when there is none) and every form seen.
+    func adoptForm(on page: WebAssistedPage, session: WebViewSession, pageURL: URL, person: Person, listingURL: URL?, advanceOnlyWithoutForm: Bool) async -> (live: LiveForm?, found: [LiveForm]) {
+        if advanceOnlyWithoutForm {
+            if LiveFormPicker.pick(await session.discoverFormsDeep(), pageContext: await session.pageContext()) == nil { _ = await session.advanceToRequestForm(loose: true) }
+        } else { _ = await session.advanceToRequestForm() }
+        if await session.chooseNameTab() { try? await Task.sleep(nanoseconds: 600_000_000) }
+        if await session.chooseRightsPicker() { try? await Task.sleep(nanoseconds: 800_000_000) }
+        var found = await session.discoverFormsDeep()
+        // No form yet, only menus that open it ("select your country of residence", then "select your state", then the request buttons: choreograph.com):
+        // they are answered (the person's country and state), the request is chosen ("delete and opt out"), and the page is read again.
+        if LiveFormPicker.pick(found, pageContext: await session.pageContext()) == nil,
+           await session.chooseCustomMenus(state: USStates.name(for: person.currentAddress?.state ?? "")) > 0 {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if session.stateNotOffered == nil, await session.advanceToRequestForm() != nil { await session.settlePage(maxWait: 8) }
+            found = await session.discoverFormsDeep()
+        }
+        // Only a form for a later step is showing (its email box is switched off): the page's intro button opens the real one.
+        if LiveFormPicker.pick(found, pageContext: await session.pageContext()) == nil, found.contains(where: { $0.fields.contains { $0.type == "email" && $0.disabled == true } }),
+           await session.pressIntroNext() { found = await session.discoverFormsDeep() }
+        guard let live = LiveFormPicker.pick(found, pageContext: await session.pageContext()) else { return (nil, found) }
+        // Only a form that asks for the phone's advertising ID makes the app ask the person (once) for permission to read it.
+        let liveForm = live.asOptOutForm(page: pageURL)
+        var adID = advertisingID
+        if adID == nil, AdvertisingID.isAsked(by: liveForm.fields) { adID = await AdvertisingID.current() }
+        var livePlan = FormFiller.plan(for: liveForm, signals: nil, person: person, listingURL: listingURL, advertisingID: adID)
+        // A step of only choices has nothing to type: its choices are made below and Next opens the step with the boxes.
+        if LiveFormPicker.isChoiceStep(live) || LiveFormPicker.isChoiceOnlyRequest(live) { livePlan = FillPlan(values: [], verdict: .ready) }
+        page.noteStep(live)
+        // Whatever the plan says the person must do (tick a consent box, type a missing detail), the page is shown with everything else filled in:
+        // the runner waits for them at that step. Closing the page here made such sites look like they "would not load".
+        page.useLive(form: live.token, plan: livePlan, ownerMayConfirm: person.mayConfirmOwnIdentity(), stateName: USStates.name(for: person.currentAddress?.state ?? ""))
+        if case .ready = livePlan.verdict {} else { NSLog("OOK plan needs the person %@: %@", pageURL.absoluteString, "\(livePlan.verdict)") }
+        page.remember(person: person, advertisingID: adID, listingURL: listingURL, page: pageURL, signature: Self.signature(live))
+        // The page's other opt-out forms, in page order: each is filled and sent after this one.
+        let context = await session.pageContext()
+        page.queueMoreForms(found.filter { $0.token != live.token && LiveFormPicker.isDedicatedOptOut($0, pageContext: context) })
+        return (live, found)
+    }
+}
+
+/// What a page needs to read itself again the way it was first read: the driver (person, advertising ID, terms policy) and the settings it was opened with.
+struct FormReader {
+    let driver: WebAssistedDriver
+    let person: Person
+    let listingURL: URL?
+    let advanceOnlyWithoutForm: Bool
 }
 
 @MainActor
@@ -187,6 +251,19 @@ final class WebAssistedPage: AssistedPage {
     /// The current form is a wizard step whose button only moves on (Next), and whether it has only choices (nothing to type).
     private var stepOnly = false, choiceStep = false
     func noteStep(_ form: LiveForm) { stepOnly = LiveFormPicker.movesToNextStep(form); choiceStep = LiveFormPicker.isChoiceStep(form) || LiveFormPicker.isChoiceOnlyRequest(form) }
+
+    /// Set when the page was opened for a person: Fill the form again reads the page with it.
+    var reader: FormReader?
+
+    /// Fill the form again: the page is read exactly as when the site opened (`WebAssistedDriver.adoptForm`), because the person may be on a new page or
+    /// have made a new form appear, and then filled the same way. What the person typed is kept: a box they typed in carries their mark and is never overwritten.
+    func fillAgain() async {
+        if let reader {
+            _ = await reader.driver.adoptForm(on: self, session: session, pageURL: session.webView.url ?? pageURL ?? URL(string: "about:blank")!, person: reader.person,
+                                              listingURL: reader.listingURL, advanceOnlyWithoutForm: reader.advanceOnlyWithoutForm)
+        }
+        await refill()
+    }
 
     func remember(person: Person, advertisingID: String?, listingURL: URL? = nil, page: URL, signature: String) { self.listingURL = listingURL; self.person = person; self.advertisingID = advertisingID; pageURL = page; knownSignatures = [signature] }
 
@@ -362,6 +439,9 @@ final class WebAssistedPage: AssistedPage {
     func awaitingCode() async -> Bool { await session.emptyVerificationCodeBox() }
     func scrollToOptOut() async -> Bool { if await session.userIsTyping() { return false }; return await session.scrollToOptOutControl() }
     func userIsTyping() async -> Bool { await session.userIsTyping() }
+    func pageErrors() async -> [String] { await session.pageErrors() }
+    func totalPresses() async -> Int? { await session.userPresses() }
+    func wholePage() async -> String { (session.webView.url?.absoluteString ?? "") + "\n" + (await session.visibleText()) }
     private var pressBase: Int?
     /// Called after each fill: presses from here on are the person's, so a confirmation with none of them since was not caused by them.
     func notePresses() async { pressBase = await session.userPresses() }
@@ -400,6 +480,9 @@ struct AssistedOptOutView: View {
     @State private var explainAdID: (batch: EmailBatch, name: String)?
     @State private var explainEmail = false
     @State private var intro = false
+    /// The site the person is typing an address for ("Email an address I found"), and what they typed.
+    @State private var typingAddressFor: DirectoryEntry?
+    @State private var typedAddress = ""
 
     var body: some View {
         NavigationStack {
@@ -436,6 +519,15 @@ struct AssistedOptOutView: View {
         .browserHandoffAlert(browserHandoff) {
             if runner.emailOffer != nil { runner.answerEmailOffer(sent: true) } else { Task { await runner.markDone() } }
         }
+        .alert("Email an address I found", isPresented: Binding(get: { typingAddressFor != nil }, set: { if !$0 { typingAddressFor = nil } })) {
+            TextField(String("privacy@example.com"), text: $typedAddress)      // an example address, the same in every language
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress).accessibilityIdentifier("assisted-typed-address")
+            Button("Write the email") {
+                if let entry = typingAddressFor, let batch = EmailBatch.typed(typedAddress, for: entry) { send(batch, name: entry.name) }
+                typingAddressFor = nil
+            }.accessibilityIdentifier("assisted-typed-address-go")
+            Button("Cancel", role: .cancel) { typingAddressFor = nil }
+        } message: { Text("Type the address the site gives for privacy requests. We write the same message and open it in your mail app for you to send.") }
         .alert("Did you send it?", isPresented: Binding(get: { handoff.confirming != nil }, set: { _ in })) {
             Button("Yes, I sent it") { handoff.answer(sent: true) }
             Button("No", role: .cancel) { handoff.answer(sent: false) }
@@ -447,10 +539,12 @@ struct AssistedOptOutView: View {
             }
         }
         .sheet(item: $handoff.composing) { batch in
-            MailComposer(to: model.recipients(for: batch).to, bcc: model.recipients(for: batch).bcc, subject: batch.subject, body: model.emailBody(for: batch)) { result in
+            MailComposer(to: model.recipients(for: batch).to, bcc: model.recipients(for: batch).bcc, subject: batch.subject, body: model.emailBody(for: batch), from: model.formEmail) { result in
                 handoff.composeFinished(batch, sent: result == .sent)
             }
         }
+        // Something to tell the person about the page (what it says is wrong, that nothing happened, a new form): the rolled-up guide opens so they see it.
+        .onChange(of: runner.notice) { _, notice in if notice != nil, guideCollapsed { withAnimation { guideCollapsed = false } } }
         .onChange(of: runner.skippedCount) { _, _ in
             withAnimation(.easeOut(duration: 0.2)) { showSkipped = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { withAnimation(.easeIn(duration: 0.3)) { showSkipped = false } }
@@ -464,7 +558,11 @@ struct AssistedOptOutView: View {
     /// Some sites only take an opt-out by email (or the form is a dead end): the message is prepared for the person to read and send.
     private func emailInstead(_ entry: DirectoryEntry) {
         guard let batch = EmailBatch.single(entries: [entry]).first else { return }
-        if model.needsAdIDExplained(for: batch) { explainAdID = (batch, entry.name); return }
+        send(batch, name: entry.name)
+    }
+
+    private func send(_ batch: EmailBatch, name: String) {
+        if model.needsAdIDExplained(for: batch) { explainAdID = (batch, name); return }
         Task { await model.loadAdID(for: batch); openEmail(batch) }
     }
 
@@ -479,9 +577,14 @@ struct AssistedOptOutView: View {
                     // The actions come first: everything about the site as a whole in the menu, the step's own buttons beside it.
                     HStack(spacing: 10) {
                         Menu {
-                            PageMenu.items(web: pageWebView ?? searchWebView, idPrefix: "assisted", details: model.pageDetails, browser: browserHandoff, anotherEmailStep: { runner.flagEmailStep(); if let item = runner.current { model.addFollowUpStep(item.entry.id) } }) { await runner.page?.refill() }
+                            PageMenu.items(web: pageWebView ?? searchWebView, idPrefix: "assisted", details: model.pageDetails, browser: browserHandoff, anotherEmailStep: { runner.flagEmailStep(); if let item = runner.current { model.addFollowUpStep(item.entry.id) } }) { await runner.page?.fillAgain() }
                             if let entry = runner.current?.entry, entry.contactEmail != nil {
                                 Button { emailInstead(entry) } label: { Label("Send an email instead", systemImage: "envelope") }.accessibilityIdentifier("assisted-email-instead")
+                            }
+                            // An address the page shows that we did not find (or a better one): the same prepared message, to the address the person types.
+                            if let entry = runner.current?.entry {
+                                Button { typedAddress = ""; typingAddressFor = entry } label: { Label("Email an address I found", systemImage: "envelope.badge") }
+                                    .accessibilityIdentifier("assisted-email-address")
                             }
                             if runner.canGoBack {
                                 Button { runner.back() } label: { Label("Previous site", systemImage: "backward") }.accessibilityIdentifier("assisted-back")
@@ -550,7 +653,7 @@ struct AssistedOptOutView: View {
                             Label(Loc.f("This page has %lld opt-out forms. We send each one: form %lld of %lld.", runner.pageForms.total, runner.pageForms.current, runner.pageForms.total), systemImage: "square.stack.3d.up")
                                 .font(.caption).foregroundStyle(Color.exnayGold).accessibilityIdentifier("assisted-page-forms")
                         }
-                        if let notice = runner.notice { Label(notice, systemImage: "doc.badge.plus").font(.caption).foregroundStyle(Color.exnayGold).accessibilityIdentifier("assisted-notice") }
+                        if let notice = runner.notice { Label(notice, systemImage: "info.circle").font(.caption).foregroundStyle(Color.exnayGold).accessibilityIdentifier("assisted-notice") }
                         // A site that also takes opt-outs by email can be finished that way when its form is a dead end (one request per app or panel, a
                         // form that will not take taps): the same button is in the menu, but it is easy to miss there.
                         HStack(spacing: 12) {

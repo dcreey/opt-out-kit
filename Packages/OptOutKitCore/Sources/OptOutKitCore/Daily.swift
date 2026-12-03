@@ -14,6 +14,16 @@ public struct DailyGoals: Equatable, Sendable {
     /// The kind of broker each batch is made of (`BrokerCategory` ids, in batch order): every site in a batch is the same kind, so a
     /// day can be "tackle the ad tech brokers".
     public var themes: [String] = []
+    /// How many sites each batch holds, and how many of them are finished today, in batch order (`verify` is the batches one after another).
+    public var batchSizes: [Int] = []
+    public var batchDone: [Int] = []
+
+    /// The batch the person is on: the first one not finished, else the last. The Today card names its kind and counts its sites alone, so a second
+    /// batch of another kind does not read as more of the first (2026-12-03: after people search, a batch of arrest records showed "Today: People search").
+    public var currentBatch: Int { batchSizes.indices.first { batchDone[$0] < batchSizes[$0] } ?? max(0, batchSizes.count - 1) }
+    public var currentTheme: String? { themes.indices.contains(currentBatch) ? themes[currentBatch] : nil }
+    public var currentSize: Int { batchSizes.indices.contains(currentBatch) ? batchSizes[currentBatch] : verify.count }
+    public var currentDone: Int { batchDone.indices.contains(currentBatch) ? batchDone[currentBatch] : verifyDone }
 
     public var verifyComplete: Bool { !verify.isEmpty && verifyDone >= verify.count }
     public var allComplete: Bool { verifyComplete }
@@ -48,7 +58,8 @@ public struct DailyGoals: Equatable, Sendable {
         func bestRanked(_ list: [DirectoryEntry]) -> String? {
             Set(list.map(kind)).min { (BrokerCategory(rawValue: $0)?.rank ?? 99, $0) < (BrokerCategory(rawValue: $1)?.rank ?? 99, $1) }
         }
-        var remaining = open, todays: [DirectoryEntry] = [], themes: [String] = []
+        func doneToday(_ e: DirectoryEntry) -> Bool { (attempts[e.id] ?? []).contains { $0.wasSubmitted && calendar.isDate($0.date, inSameDayAs: now) } }
+        var remaining = open, todays: [DirectoryEntry] = [], themes: [String] = [], sizes: [Int] = [], done: [Int] = []
         var theme = lastDone.map(kind)
         for i in 0..<max(1, batches, chosen.count) {
             guard let first = remaining.first else { break }
@@ -56,12 +67,11 @@ public struct DailyGoals: Equatable, Sendable {
             if i < chosen.count, remaining.contains(where: { kind($0) == chosen[i] }) { theme = chosen[i] }
             else if theme == nil || !remaining.contains(where: { kind($0) == theme }) { theme = bestRanked(remaining) ?? kind(first) }
             let batch = Array(remaining.filter { kind($0) == theme }.prefix(batchSize))
-            todays += batch; themes.append(theme!)
+            todays += batch; themes.append(theme!); sizes.append(batch.count); done.append(batch.filter(doneToday).count)
             let taken = Set(batch.map(\.id)); remaining.removeAll { taken.contains($0.id) }
         }
-        let verifyDone = todays.filter { e in (attempts[e.id] ?? []).contains { $0.wasSubmitted && calendar.isDate($0.date, inSameDayAs: now) } }.count
-
-        return DailyGoals(verify: todays.map(\.domain), verifyDone: verifyDone, batches: max(1, batches, chosen.count), themes: themes)
+        return DailyGoals(verify: todays.map(\.domain), verifyDone: done.reduce(0, +), batches: max(1, batches, chosen.count), themes: themes,
+                          batchSizes: sizes, batchDone: done)
     }
 
     /// Sites the person sent themselves today that have left the semi-automated queue since: a site that was there only because an automatic try met a

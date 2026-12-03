@@ -392,7 +392,8 @@ public enum FormFiller {
             if labelPhone && field.type != "email" { let v = nextPhone(); if v == nil, isExtraPhone { continue }; put([v], L10n.noun("Phone number")) }
             else if field.type == "email" || labelEmail || has("e-?mail|courriel|correo") { let v = nextEmail() ?? (required && isExtraEmail ? person.emails.first : nil); if v == nil, isExtraEmail { continue }; put([v], L10n.noun("Email address")) }
             else if has("first|fname|given|pr[ée]nom|vorname") || (has("\\bnombre\\b") && hasApellido) { put([first], L10n.noun("First name")) }
-            else if has("last|lname|surname|family|nom de famille|apellido|nachname|familienname") || (has("\\bnom\\b") && hasPrenom) { put([last], L10n.noun("Last name")) }
+            // "lname" is last name, but not inside "fullname" (2026-12-03: a box named fullname got only the last name).
+            else if has("last|(?<!ful)lname|surname|family|nom de famille|apellido|nachname|familienname") || (has("\\bnom\\b") && hasPrenom) { put([last], L10n.noun("Last name")) }
             else if has("full|\\bname\\b|\\bnom\\b|\\bnombre\\b") { put([legal], L10n.noun("Full name")) }
             else if has("city|\\bville\\b|ciudad|\\bstadt\\b|\\bort\\b") { put([address?.city], L10n.noun("City")) }
             else if has("state|province|jurisdiction|resident|reside|residency|residence|\\bregion\\b|\\b[ée]tat\\b|\\bestado\\b|bundesland") {

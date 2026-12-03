@@ -16,10 +16,14 @@ protocol GuidedPage: AnyObject {
     func fill(_ values: [FieldValue]) async -> Int
     /// A site with no known form: look for one on the live page and fill it in. Pages that cannot scan fill nothing.
     func scanAndFill(person: Person) async -> Int
+    /// The person's Fill the form again on a site with no known form: the page is read as when it was first scanned, even when its address has not changed
+    /// (they may have made a new form appear), and filled.
+    func fillAgain(person: Person) async -> Int
     func blockers() async -> [AssistedBlocker]
     func send(_ values: [FieldValue]) async -> SubmitOutcome
     func close()
 }
+extension GuidedPage { func fillAgain(person: Person) async -> Int { await scanAndFill(person: person) } }
 
 extension GuidedPage {
     func scanAndFill(person: Person) async -> Int { 0 }
@@ -121,7 +125,10 @@ final class GuidedRunner: ObservableObject {
     func fillAgain() {
         Task {
             status = Loc.t("Looking for the form…")
-            let filled = fillValues.isEmpty ? await page.scanAndFill(person: person) : await page.fill(fillValues)
+            // The page is read as when a site opens (the person may be on a new page or have made a new form appear); the boxes the site's known form names
+            // are filled only when that finds nothing to fill.
+            var filled = await page.fillAgain(person: person)
+            if filled == 0, !fillValues.isEmpty { filled = await page.fill(fillValues) }
             status = filled > 0 ? Loc.t("Your details are filled in again.") : Loc.t("Could not find the form's fields on this page. Fill it in yourself, then tap Next step.")
         }
     }

@@ -1,0 +1,10 @@
+<h1>Opt out of {{site}}</h1>
+<!-- A form that refuses its send with a message far above its button, as HubSpot puts its error beside the box at fault. -->
+<form method="POST" action="/{{site}}/send" novalidate onsubmit="event.preventDefault(); document.getElementById('err').style.display='block'; return false;">
+  <label>Full name <input type="text" name="name" required></label><br>
+  <label>Email address <input type="email" name="email" required></label>
+  <ul class="hs-error-msgs" id="err" style="display:none"><li><label class="hs-error-msg">Please enter a valid email address.</label></li></ul>
+  <div style="height:2400px"><p>Our privacy notice explains how we use the details you give us.</p></div>
+  <label>Message <textarea name="message"></textarea></label><br>
+  <button type="submit">Submit request</button>
+</form>

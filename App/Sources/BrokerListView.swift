@@ -497,10 +497,11 @@ struct TodayCard: View {
     let change: () -> Void
     let more: () -> Void
 
-    private var verifyTotal: Int { max(goals.verify.count, 1) }
-    /// Today's progress, from 0 to 1.
-    private var fraction: Double { min(1, Double(goals.verifyDone) / Double(verifyTotal)) }
-    private var theme: String { goals.themes.compactMap { BrokerCategory(rawValue: $0)?.title }.first ?? "" }
+    /// The batch in hand: its kind and its own count, so a second batch of another kind is named for itself (`DailyGoals.currentBatch`).
+    private var verifyTotal: Int { max(goals.currentSize, 1) }
+    /// The batch's progress, from 0 to 1.
+    private var fraction: Double { min(1, Double(goals.currentDone) / Double(verifyTotal)) }
+    private var theme: String { goals.currentTheme.flatMap { BrokerCategory(rawValue: $0)?.title } ?? "" }
 
     var body: some View {
         Section {
@@ -509,12 +510,12 @@ struct TodayCard: View {
                     Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 9)
                     Circle().trim(from: 0, to: fraction).stroke(goals.allComplete ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
                     if goals.allComplete { Image(systemName: "checkmark").font(.title2.bold()).foregroundStyle(.green) }
-                    else { Text("\(goals.verifyDone)").font(.title2.bold()) + Text(" / \(goals.verify.count)").font(.footnote).foregroundColor(.secondary) }
+                    else { Text("\(goals.currentDone)").font(.title2.bold()) + Text(" / \(goals.currentSize)").font(.footnote).foregroundColor(.secondary) }
                 }
                 .frame(width: 72, height: 72)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Loc.f("Today: %@", theme)).font(.headline)
-                    stepRow(Loc.t("Fill in the sites"), done: goals.verifyComplete, detail: "\(goals.verifyDone) / \(goals.verify.count)")
+                    stepRow(Loc.t("Fill in the sites"), done: goals.verifyComplete, detail: "\(goals.currentDone) / \(goals.currentSize)")
                 }
             }
             .padding(.vertical, 4)

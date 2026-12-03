@@ -186,3 +186,24 @@ test('a code box that is hidden until a button emails the code still counts as a
   assert.equal(run(page('<form><input name="code"><button type="submit">Submit</button></form>'), 'empty-code-field'), false, 'a box named code, hidden, with no button that emails one: not a code step');
   assert.equal(run(page('<form><button type="button">Send message</button><div style="display:none"><input name="promo_code"></div></form>'), 'empty-code-field'), false, 'a promo code is not a verification code');
 });
+
+// ---- page-errors.js
+
+test('page-errors reads a refused box\'s message anywhere on the page (HubSpot\'s, beside a box far above the button), not a box\'s wrapper or a cookie banner', () => {
+  const w = page('<form class="hs-form"><div class="hs-form-field has-error"><label>Email</label><input name=email aria-invalid=true aria-describedby=m>'
+    + '<ul class="no-list hs-error-msgs"><li><label class="hs-error-msg">Please enter a valid email address.</label></li></ul></div>'
+    + '<p id=m>Please enter a valid email address.</p><input type=submit value=Submit></form>'
+    + '<div id="onetrust-banner"><p class="error">We use cookies</p></div>');
+  assert.deepEqual(JSON.parse(run(w, 'page-errors')), ['Please enter a valid email address.']);
+});
+
+test('page-errors reads a role=alert message and an element whose class names an error, and ignores one that is hidden or empty', () => {
+  const w = page('<div role=alert>Please complete all required fields.</div><span class="fieldError">Name is required</span>'
+    + '<div class="error-message" style="display:none">Old error</div><div class="form-error"></div>');
+  assert.deepEqual(JSON.parse(run(w, 'page-errors')), ['Please complete all required fields.', 'Name is required']);
+});
+
+test('page-errors finds nothing on a page that shows no error', () => {
+  const w = page('<form><label>Email<input name=email></label><button>Send</button></form><p>Errors and omissions excepted.</p>');
+  assert.deepEqual(JSON.parse(run(w, 'page-errors')), []);
+});

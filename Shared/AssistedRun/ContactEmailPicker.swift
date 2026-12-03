@@ -1,19 +1,20 @@
 import Foundation
 import OptOutKitCore
 
-/// Picks, from the addresses found on a site's own page, the one a privacy request should go to. Only an address on the site's own domain counts, never a
-/// mail-service or tracking address, and an address that says privacy or opt-out beats a general one.
+/// Picks, from the addresses found on a site's own page, the one a privacy request should go to. Only an address on the page's domain or the site's own
+/// counts (a policy on the parent company's domain often names the brand's address: mvdigitalgroup.com's page says "send an email to support@cinqdi.com",
+/// 2026-12-03), never a mail-service or tracking address, and an address that says privacy or opt-out beats a general one.
 enum ContactEmailPicker {
-    static func best(_ candidates: [String], pageHost: String) -> String? {
-        let root = registrable(pageHost)
-        guard !root.isEmpty else { return nil }
+    static func best(_ candidates: [String], pageHost: String, siteDomain: String? = nil) -> String? {
+        let roots = Set([registrable(pageHost), registrable(siteDomain ?? "")].filter { !$0.isEmpty })
+        guard !roots.isEmpty else { return nil }
         let blocked = try! NSRegularExpression(pattern: "^(no.?reply|donotreply|do-not-reply|mailer-daemon|postmaster|abuse|webmaster|sentry|example|user|name|you|your)\\b|@(sentry|wixpress|example|domain|email|yourdomain)\\.", options: .caseInsensitive)
         var seen = Set<String>(), ok: [String] = []
         for raw in candidates {
             let a = raw.trimmingCharacters(in: CharacterSet(charactersIn: " .,;:<>()[]\"'")).lowercased()
             guard a.contains("@"), a.range(of: "^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", options: .regularExpression) != nil, seen.insert(a).inserted else { continue }
             let host = String(a.split(separator: "@").last ?? "")
-            guard host == root || host.hasSuffix("." + root) else { continue }
+            guard roots.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { continue }
             if blocked.firstMatch(in: a, range: NSRange(a.startIndex..., in: a)) != nil { continue }
             ok.append(a)
         }

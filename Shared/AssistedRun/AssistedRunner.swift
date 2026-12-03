@@ -13,6 +13,8 @@ protocol AssistedPage: AnyObject {
     func blockers() async -> [AssistedBlocker]
     /// Puts the profile's values back, in case clearing a blocker reloaded the form.
     func refill() async
+    /// The person's Fill the form again: reads the page as when the site opened (they may be on a new page, or have made a new form appear), then fills it.
+    func fillAgain() async
     func send() async -> SubmitOutcome
     /// What is on screen now, for noticing a confirmation the person caused themselves. Empty in tests.
     func pageText() async -> String
@@ -29,6 +31,12 @@ protocol AssistedPage: AnyObject {
     /// How many times the person pressed a button, link or Enter on the page since it was last filled in; nil where the page cannot tell. Zero means a confirmation that
     /// appears now did not come from them.
     func pressesSinceFill() async -> Int?
+    /// All of the page's text and its address, not only what is on screen (for telling whether a press changed anything). Empty in tests.
+    func wholePage() async -> String
+    /// Every press the person made on the page since it opened (refills do not reset it); nil where the page cannot tell.
+    func totalPresses() async -> Int?
+    /// The error messages the page shows anywhere (a refused box's message far above the button), read after the person's press came to nothing. Empty in tests.
+    func pageErrors() async -> [String]
     /// True while the person has the cursor in a box (touched or typed lately): the app clicks, scrolls and fills nothing then.
     func userIsTyping() async -> Bool
     /// How many more opt-out forms this page has after the one on screen.
@@ -41,7 +49,7 @@ protocol AssistedPage: AnyObject {
     func waitUntilShown() async
 }
 
-extension AssistedPage { func scrollToOptOut() async -> Bool { false }; func present() {}; func waitUntilShown() async {}; func pageText() async -> String { "" }; func adoptNewForm() async -> Bool { false }; func changed() async -> Bool { false }; func moreForms() async -> Bool { false }; func awaitingCode() async -> Bool { false }; func userIsTyping() async -> Bool { false }; func pressesSinceFill() async -> Int? { nil }; var formsRemaining: Int { 0 } }
+extension AssistedPage { func fillAgain() async { await refill() }; func scrollToOptOut() async -> Bool { false }; func present() {}; func waitUntilShown() async {}; func pageText() async -> String { "" }; func adoptNewForm() async -> Bool { false }; func changed() async -> Bool { false }; func moreForms() async -> Bool { false }; func awaitingCode() async -> Bool { false }; func userIsTyping() async -> Bool { false }; func pressesSinceFill() async -> Int? { nil }; func pageErrors() async -> [String] { [] }; func totalPresses() async -> Int? { nil }; func wholePage() async -> String { "" }; var formsRemaining: Int { 0 } }
 
 @MainActor
 protocol AssistedDriver {
@@ -53,16 +61,17 @@ protocol AssistedDriver {
     func prepareHeld(_ form: OptOutForm, plan: FillPlan, fillNothing: Bool) async -> AssistedPage?
     /// The site's search results for the person, to pick their own listing from. Nil when none can be opened.
     func openSearch(_ url: URL) async -> SearchPage?
-    /// Why the last `prepare` of this form returned nothing: "noform" when the page loaded but holds no opt-out form we can fill (a contact form, or only an email address), nil when it would not load.
+    /// Why the last `prepare` of this form returned nothing: "noform" when the page loaded but holds no opt-out form we can fill (a contact form, or only an email address),
+    /// `FormRun.pageRefused` or `FormRun.pageGone` when the site refused this phone or the page is gone (nothing to show the person), nil when it would not load.
     func failureReason(for form: OptOutForm) -> String?
-    /// For a page with no form and no address on file: an address found on the page itself (a privacy@ link), or nil.
-    func discoveredEmail(for form: OptOutForm) -> String?
+    /// For a page with no form and no address on file: an address found on the page itself (a privacy@ link) on the page's domain or the site's, or nil.
+    func discoveredEmail(for form: OptOutForm, siteDomain: String) -> String?
 }
 
 extension AssistedDriver {
     func prepareHeld(_ form: OptOutForm, plan: FillPlan, fillNothing: Bool) async -> AssistedPage? { await prepare(form, plan: plan) }
     func failureReason(for form: OptOutForm) -> String? { nil }
-    func discoveredEmail(for form: OptOutForm) -> String? { nil }
+    func discoveredEmail(for form: OptOutForm, siteDomain: String) -> String? { nil }
     func prepare(_ form: OptOutForm, plan: FillPlan, listingURL: URL?) async -> AssistedPage? { await prepare(form, plan: plan) }
     func openSearch(_ url: URL) async -> SearchPage? { nil }
 }
@@ -194,6 +203,8 @@ final class AssistedRunner: ObservableObject {
     private var heldFallback = Set<Int>()
     private enum ListingChoice { case none, mine, notListed }
     private var listingChoice = ListingChoice.none
+    /// How long after the person presses the page's own button, with no confirmation, the app says what the page shows is wrong or that nothing happened.
+    var pressQuiet: TimeInterval = 10
     /// How often the screen is read for a confirmation the person caused themselves (pressing the page's own button, a message appearing without a new page).
     var watchInterval: TimeInterval = 12
 
@@ -457,7 +468,7 @@ final class AssistedRunner: ObservableObject {
             }
             var firstTry = await preparing[i]?.value
             // A page that loaded but whose form we cannot read, with no address to write to: opened and held for the person (filled as far as possible, never sent) rather than skipped.
-            if firstTry == nil, driver.failureReason(for: items[i].form) == "noform", items[i].entry.contactEmail == nil, driver.discoveredEmail(for: items[i].form) == nil,
+            if firstTry == nil, driver.failureReason(for: items[i].form) == "noform", items[i].entry.contactEmail == nil, driver.discoveredEmail(for: items[i].form, siteDomain: items[i].entry.domain) == nil,
                let held = await driver.prepareHeld(items[i].form, plan: items[i].plan, fillNothing: items[i].mode == .showsOnly) {
                 firstTry = held; heldFallback.insert(i)
             }
@@ -467,12 +478,14 @@ final class AssistedRunner: ObservableObject {
                 // The page loaded but holds no form we can fill, and the site gives an address: say so, and let the person send the email from here.
                 if noForm, items[i].entry.contactEmail != nil { await waitForEmail(items[i]); return }
                 // No address on file, but the page itself gives one: the person is offered that, told where it came from.
-                if noForm, let found = driver.discoveredEmail(for: items[i].form) {
+                if noForm, let found = driver.discoveredEmail(for: items[i].form, siteDomain: items[i].entry.domain) {
                     var entry = items[i].entry; entry.contactEmail = found
                     emailFoundOnPage = true
                     await waitForEmail(AssistedRunner.Item(entry: entry, form: items[i].form, plan: items[i].plan)); return
                 }
-                let why = noForm ? Self.noForm : Self.unloadable
+                // A site that refused this phone or a page that is gone says so (Run now tries it again), rather than "would not load".
+                let refusedOrGone = driver.failureReason(for: items[i].form).flatMap { [FormRun.pageRefused, FormRun.pageGone].contains($0) ? $0 : nil }
+                let why = noForm ? Self.noForm : refusedOrGone ?? Self.unloadable
                 record(items[i], .needsYou(why))
                 await offerEmailIfNeeded(items[i], .needsYou(why))
                 return
@@ -557,12 +570,21 @@ final class AssistedRunner: ObservableObject {
                     if answer == .notListed, sentForms == 0 { outcome = .notListed }
                     // The person finishes this one, then taps Next or Mark as done; meanwhile the screen is read every few seconds in case a confirmation appears.
                     var watched = await ready.pageText()
+                    // Counted from the fill: a press the person made while the app was still sending counts too. A later refill (the page changed) does not reset it.
+                    let pressTotal = await ready.totalPresses() ?? 0
+                    var press = PageFlow.PressWatch(presses: pressTotal - (await ready.pressesSinceFill() ?? 0))
                     let watcher = Task { @MainActor [weak self] in
                         var idle: TimeInterval = 0
                         while !Task.isCancelled {
                             try? await Task.sleep(nanoseconds: UInt64((self?.pollInterval ?? 1) * 1_000_000_000))
                             guard !Task.isCancelled, let self else { return }
                             idle += self.pollInterval
+                            // The person pressed the page's own button and nothing came of it: say what the page says is wrong, or that nothing happened.
+                            switch await press.look(ready, after: self.pollInterval, quiet: self.pressQuiet) {
+                            case .pressed: self.notice = nil
+                            case .tell(let words): self.notice = words
+                            case .wait: break
+                            }
                             let moved = await ready.changed()
                             if moved { self.rescans = 3 }
                             let force = self.rescans > 0; if force { self.rescans -= 1 }

@@ -3,13 +3,17 @@ import MessageUI
 import OptOutKitCore
 
 /// The mail sheet, prefilled. The person reads it and taps Send; nothing is sent without that tap.
+/// `from` is the person's own address (the one their forms carry): with several accounts in Mail, the message is sent from that one when Mail has it,
+/// else from Mail's default, and the person can still change it in the From line. Other mail apps' links have no way to choose the sender.
 struct MailComposer: UIViewControllerRepresentable {
     let to: [String], bcc: [String], subject: String, body: String
+    var from: String?
     let finished: (MFMailComposeResult) -> Void
 
     func makeUIViewController(context: Context) -> MFMailComposeViewController {
         let vc = MFMailComposeViewController()
         vc.setToRecipients(to); vc.setBccRecipients(bcc); vc.setSubject(subject); vc.setMessageBody(body, isHTML: false)
+        if let from { vc.setPreferredSendingEmailAddress(from) }
         vc.mailComposeDelegate = context.coordinator
         return vc
     }
@@ -74,7 +78,7 @@ struct EmailQueueView: View {
         }
         .navigationTitle("Opt-out email")
         .sheet(item: $composing) { b in
-            MailComposer(to: model.recipients(for: b).to, bcc: model.recipients(for: b).bcc, subject: b.subject, body: model.emailBody(for: b)) { result in
+            MailComposer(to: model.recipients(for: b).to, bcc: model.recipients(for: b).bcc, subject: b.subject, body: model.emailBody(for: b), from: model.formEmail) { result in
                 if result == .sent { model.markEmailed(b) }
                 composing = nil
             }

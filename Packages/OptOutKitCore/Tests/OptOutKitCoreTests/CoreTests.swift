@@ -3197,6 +3197,17 @@ final class EmailOnlyAndAddressTests: XCTestCase {
 }
 
 final class EmailBatchTests: XCTestCase {
+    func testAnAddressThePersonTypesIsTheMessagesOnlyRecipient() {
+        // 2026-12-03: cinqdi.com's page says "send an email to support@cinqdi.com", which we had not found; the person types it.
+        let e = DirectoryEntry(id: "cinqdi_com", domain: "cinqdi.com", name: "MV Digital Group", bucket: "registry", tier: nil, automation: .unknown, confidence: nil,
+                               optOutURL: nil, optOutForm: nil, family: nil, familyParent: nil, template: nil, searchCheck: nil, signals: nil, profiled: nil)
+        let b = EmailBatch.typed("  Support@CinqDI.com. ", for: e)
+        XCTAssertEqual(b?.addresses, ["support@cinqdi.com"]); XCTAssertEqual(b?.entryIDs, ["cinqdi_com"]); XCTAssertEqual(b?.domains, ["cinqdi.com"])
+        XCTAssertNil(EmailBatch.typed("support at cinqdi", for: e)); XCTAssertNil(EmailBatch.typed("", for: e))
+        // The address on file is not used: the person's address wins.
+        var filed = e; filed.contactEmail = "privacy@cinqdi.com"
+        XCTAssertEqual(EmailBatch.typed("support@cinqdi.com", for: filed)?.addresses, ["support@cinqdi.com"])
+    }
     func testSitesThatTakeEmailAreOneTaskAndAMessageListsEverySiteForItsAddress() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -3389,6 +3400,27 @@ final class DailyGoalsTests: XCTestCase {
         attempts["s0"] = [OptOutAttempt(date: earlier, outcome: "challenged"), OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]
         g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now.addingTimeInterval(86_400), calendar: cal)
         XCTAssertFalse(g.verify.contains("s0.com"))
+    }
+
+    func testTheCardNamesAndCountsTheBatchInHandNotTheFirst() {
+        // 2026-12-03: after a finished batch of people search, a batch of arrest records still read "Today: People search" with both batches counted.
+        func kinded(_ i: Int, _ k: String) -> DirectoryEntry { var e = site(i); e.about = BrokerAbout(category: k, summary: "s"); return e }
+        let entries = (0..<5).map { kinded($0, $0 < 2 ? "people_search" : "background_check") }
+        let cal = Calendar(identifier: .gregorian), now = Date()
+        var attempts: [String: [OptOutAttempt]] = ["s0": [OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)],
+                                                   "s1": [OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)]]
+        let queue = entries.map(\.domain)
+        var g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search"], calendar: cal)
+        XCTAssertEqual(g.currentTheme, "people_search"); XCTAssertEqual(g.currentDone, 2); XCTAssertEqual(g.currentSize, 2); XCTAssertTrue(g.verifyComplete)
+        // Another batch, of another kind: the card is about it alone.
+        g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search", "background_check"], calendar: cal)
+        XCTAssertEqual(g.batchSizes, [2, 3]); XCTAssertEqual(g.batchDone, [2, 0])
+        XCTAssertEqual(g.currentTheme, "background_check"); XCTAssertEqual(g.currentDone, 0); XCTAssertEqual(g.currentSize, 3)
+        XCTAssertEqual(g.verifyDone, 2); XCTAssertFalse(g.verifyComplete)
+        // Once it is finished too, the card stays on it (the last batch) and is complete.
+        for i in 2..<5 { attempts["s\(i)"] = [OptOutAttempt(date: now, outcome: "submitted", source: OptOutAttempt.byPerson)] }
+        g = DailyGoals.build(queue: queue, entries: entries, attempts: attempts, now: now, chosen: ["people_search", "background_check"], calendar: cal)
+        XCTAssertEqual(g.currentTheme, "background_check"); XCTAssertEqual(g.currentDone, 3); XCTAssertEqual(g.currentSize, 3); XCTAssertTrue(g.verifyComplete)
     }
 
     func testASiteWithNoEmailAddressStillCountsForTheGoal() {
@@ -3951,6 +3983,13 @@ final class FormFillerMoreFieldsTests: XCTestCase {
         XCTAssertEqual(v(p, "cs"), ["12 Main St"]); XCTAssertEqual(v(p, "cc"), ["Springfield"])
         var one = wide; one.addresses = [one.addresses[0]]
         XCTAssertNil(v(plan([("text", "s", "Previous address"), ("email", "em", "Email")], person: one), "s"), "no previous address is invented")
+    }
+
+    func testABoxNamedFullnameIsTheFullNameNotTheLastName() {
+        // 2026-12-03: "fullname" holds "lname", so a "Full name" box named fullname got only the last name.
+        let p = plan([("text", "fullname", "Full name"), ("text", "lname", "Surname?"), ("text", "x_lname", "Name (family)")], person: wide)
+        XCTAssertEqual(v(p, "fullname"), ["Pat Example"])
+        XCTAssertEqual(v(p, "lname"), ["Example"]); XCTAssertEqual(v(p, "x_lname"), ["Example"])
     }
 
     func testAStreetSplitInTwoAndASecondLineAreEachTheirOwnPart() {

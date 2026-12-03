@@ -1,0 +1,13 @@
+<h1>Your privacy choices</h1>
+<p>Choose what you would like us to do with your personal information.</p>
+<div id="host"><p>To have us delete what we hold about you, start here.</p><button type="button" onclick="show()">Delete my data</button></div>
+<script>
+// The person reached this page themselves (kind 'movedform': a link from the opt-out page). Its form exists only once "Delete my data" is pressed, which
+// opening a site does by itself and Fill the form again now does too (2026-12-03: it only glanced at the page and filled nothing).
+function show() {
+  document.getElementById('host').innerHTML = '<form method="POST" action="/{{site}}/send">' +
+    '<label>Full name <input type="text" name="fullname" required></label><br>' +
+    '<label>Email address <input type="email" name="mail" required></label><br>' +
+    '<button type="submit">Submit request</button></form>';
+}
+</script>

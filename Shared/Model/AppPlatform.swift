@@ -138,7 +138,7 @@ private struct NoWebDriver: AssistedDriver {
     func prepare(_ form: OptOutForm, plan: FillPlan) async -> AssistedPage? { nil }
     func prepare(_ form: OptOutForm, plan: FillPlan, listingURL: URL?) async -> AssistedPage? { nil }
     func failureReason(for form: OptOutForm) -> String? { nil }
-    func discoveredEmail(for form: OptOutForm) -> String? { nil }
+    func discoveredEmail(for form: OptOutForm, siteDomain: String) -> String? { nil }
     func openSearch(_ url: URL) async -> SearchPage? { nil }
     func prepareHeld(_ form: OptOutForm, plan: FillPlan, fillNothing: Bool) async -> AssistedPage? { nil }
 }

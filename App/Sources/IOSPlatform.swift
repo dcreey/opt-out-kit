@@ -46,7 +46,9 @@ final class IOSPlatform: AppPlatform {
         #endif
         return WebFormSubmitter(person: person, advertisingID: advertisingID)
     }
-    func makeAssistedDriver(person: Person?, termsPolicy: TermsPolicy?) -> AssistedDriver { WebAssistedDriver(person: person, advertisingID: nil, termsPolicy: termsPolicy) }
+    func makeAssistedDriver(person: Person?, termsPolicy: TermsPolicy?) -> AssistedDriver {
+        var driver = WebAssistedDriver(person: person, advertisingID: nil, termsPolicy: termsPolicy); driver.showsPagesToPerson = true; return driver
+    }
     func makeInspector() -> PageInspector { WebPageInspector() }
     func makeGuidedPageMaker() -> GuidedPageMaker { WebGuidedPageMaker() }
     func makeScanFetchers(termsPolicy: TermsPolicy?) -> (plain: PageFetcher, browser: PageFetcher?) {

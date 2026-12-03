@@ -28,6 +28,11 @@ final class SemiAutomatedFlowTests: XCTestCase {
         func adoptNewForm() async -> Bool { defer { adopts += 1 }; return adoptScript.isEmpty ? false : adoptScript[min(adopts, adoptScript.count - 1)] }
         var waitingForCode = false, typing = false, presses: Int? = nil
         func pressesSinceFill() async -> Int? { presses }
+        var errors: [String] = []
+        func pageErrors() async -> [String] { errors }
+        func totalPresses() async -> Int? { presses }
+        var whole = ""
+        func wholePage() async -> String { whole }
         func userIsTyping() async -> Bool { typing }
         func awaitingCode() async -> Bool { waitingForCode }
         func scrollToOptOut() async -> Bool { scrolls += 1; return scrollResult }
@@ -396,6 +401,16 @@ final class SemiAutomatedFlowTests: XCTestCase {
         XCTAssertEqual(sink2.results, [.needsYou(AssistedRunner.unloadable)]); XCTAssertEqual(r2.skippedCount, 1)
     }
 
+    /// targetsmart.com answered "403 Forbidden": the page is not held for the person as one with no form, and the reason says the site refused this phone.
+    func testASiteThatRefusedThePhoneIsNotShownAsAPageWithNoFormAndSaysWhy() async {
+        for why in [FormRun.pageRefused, FormRun.pageGone] {
+            let d = Driver(["a.example": nil]); d.reasons["a.example"] = why; d.held["a.example"] = Page(); let sink = Sink()
+            let r = make([item("a.example")], d, sink)
+            await finish(start(r), r)
+            XCTAssertEqual(sink.results, [.needsYou(why)], "not held for the person, and not \"would not load\"")
+        }
+    }
+
     func testAPageWithNoFormIsSkippedWithTheReasonWhenNoAddressIsKnown() async {
         let d = Driver(["a.example": nil]); d.reasons["a.example"] = "noform"; let sink = Sink()
         let r = make([item("a.example")], d, sink)
@@ -492,6 +507,30 @@ final class SemiAutomatedFlowTests: XCTestCase {
         let run = start(r); await until(r.phase == .manualSend)
         XCTAssertEqual(page.sends, 0); r.next(); await finish(run, r)
         XCTAssertEqual(sink.results, [.needsYou("you sent it yourself and we saw no confirmation")])
+    }
+
+    /// MissionWired's HubSpot form (2026-12-03): the person pressed SUBMIT and nothing happened, with the form's error (if any) far above the button.
+    func testWhenThePersonsOwnPressComesToNothingTheScreenSaysWhatThePageSaysIsWrongOrThatNothingHappened() async {
+        let page = Page(); page.texts = ["form"]; page.presses = 0; let sink = Sink()
+        let r = make([item("a.example")], Driver(["a.example": page]), sink)
+        r.autoSubmit = { false }; r.pressQuiet = 0.1
+        let run = start(r); await until(r.phase == .manualSend)
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertNil(r.notice, "nothing is said before the person presses anything")
+        page.presses = 1
+        await until(r.notice != nil)
+        XCTAssertEqual(r.notice?.hasPrefix("Nothing happened when you pressed"), true, "the page did not change and shows no error: \(r.notice ?? "nil")")
+        page.errors = ["Please enter a valid email address."]; page.presses = 2
+        await until(r.notice?.contains("valid email") == true)
+        XCTAssertEqual(r.notice, "The page says: \"Please enter a valid email address.\". Fix that in the page (it may be further up) and press its button again.")
+        // A press that changed the page (a link to another page, more of the form) with no error to show: nothing is said.
+        page.errors = []; page.presses = 3
+        await until(r.notice == nil)
+        page.whole = "another page"
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertNil(r.notice, "the page changed, so it is not \"nothing happened\"")
+        r.next(); await finish(run, r)
+        XCTAssertEqual(sink.results, [.needsYou("you sent it yourself and we saw no confirmation")], "saying so changes nothing about the result")
     }
 
     func testMovingOnAfterAnAutoSendConfirmationNeedsNoTapButManualDoes() async {

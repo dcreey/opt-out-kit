@@ -41,6 +41,11 @@ final class WebGuidedPage: GuidedPage {
         if let live, liveFor == session.webView.url { await live.refill(); return live.lastFill.filled }
         return await session.fillFields(values)
     }
+    func fillAgain(person: Person) async -> Int {
+        self.person = person
+        if let live, liveFor == session.webView.url { await live.fillAgain(); return max(live.lastFill.filled, 0) }
+        return await scanAndFill(person: person)
+    }
     func scanAndFill(person: Person) async -> Int {
         self.person = person
         if let page = await livePage() { return max(page.lastFill.filled, 0) }

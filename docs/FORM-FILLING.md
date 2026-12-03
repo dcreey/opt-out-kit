@@ -259,16 +259,44 @@ address, then the history: "Other names I have used", "Other email addresses I h
 phone number also gets "Other phone numbers"; a company matched by advertising ID (ad tech, location data) gets the names and emails but no postal history. The same body is used by the
 Email screen, the assisted run and the automatic run (`emailBody(for:)`).
 
+**Which account sends it.** In Mail (the in-app composer, used when Mail is the chosen app and has an account), the message is set to go from the
+person's own address, the one their forms carry (`MailComposer.from`, `setPreferredSendingEmailAddress`). Mail uses that account when it has it, else its default,
+and the person can still change the From line. The other mail apps (Gmail, Outlook, Yahoo, Spark, Proton) open from a link, and none of their links can
+name the sender: they send from the account that app has open, which the person changes in the app's own From line.
+
 ## Not sending while the person is typing
 
 A bot-check or code box the person typed in blocks auto-send: `codeBoxInUse` is true while the box holds something they typed (`data-ook-user`) and it has the
 cursor (up to 12 s without a key) or was typed in within the last 3 s. Before this, only an empty box blocked, so the first letter typed let the send go
 (monitorbase.com). A box the app filled is never waited on. Tapping out of the box or pressing Return ends the wait at once.
 
+## When the person's own press comes to nothing
+
+In Solve and send the person can press the page's own button. Ten seconds after a press (`pressQuiet`) with no confirmation, `PageFlow.PressWatch` reads the
+whole page for an error message (`page-errors`: HubSpot's, WPForms', Gravity Forms', Contact Form 7's, `role=alert`, a box marked `aria-invalid` and the
+message it points to, any element whose class or id names an error; never a cookie banner's) and the guide says it: *The page says: "…". Fix that in the page
+(it may be further up)*. A form often puts its message beside the refused box, far above the button the person is looking at. With no error and the page's
+text and address unchanged, it says *Nothing happened when you pressed the page's button*: a VPN or content blocker can stop the form's own request
+(MissionWired's HubSpot form, 2026-12-03, did nothing at all), and the person can try with it off, write the email, or tap Mark as done. Presses are counted
+from the last fill, so one made while the app was still sending counts, and a refill after it does not reset the count. A notice opens a rolled-up guide.
+Nothing is scrolled, and the result is unchanged.
+
 ## Addresses the directory gives us
 
 Every `contact_email` is cut of sentence punctuation and checked when the directory loads (`ContactEmail.cleaned`: `legal@altrata.com.` becomes
 `legal@altrata.com`; what is not an address, such as an image file name, is dropped). `testEveryDirectoryAddressIsValidAsWritten` also fails when a `directory/*.yml` carries a bad one.
+
+**Finding them.** `tools/find_more_emails.py` keeps an address on the site's own domain that says privacy, opt-out or the like. A general address
+(`support@`, `info@`, `contact@`) is dropped, so help desks stay out, unless the sentence it sits in asks for privacy requests ("exercise your rights",
+"submit a request", "right to delete"): `tools/request_emails.py`, tested in `tools/tests/test_request_emails.py`. A sentence about unsubscribing from
+marketing or general questions does not count. Before 2026-12-03 cinqdi.com's policy, "In order to exercise your other rights described above, please
+send an email to support@cinqdi.com", was missed, so the app showed the page with no way to write. `--domains a.com,b.com` scans only those sites, even
+ones with a form (the address is the fallback when the form will not go); `--text-only` reads only the policy text already gathered. A site's address
+is added only after checking this section for one removed on purpose (bounces and refusals, below).
+
+In the app, a page with no form is read for addresses too (`ContactEmailPicker`). An address on the page's domain counts, or on the site's own. The
+second covers a policy on the parent company's domain that names the brand's address: cinqdi.com's page is on mvdigitalgroup.com. Whatever was missed, the person can type
+the address they see: **Email an address I found** in the … menu of Solve and send writes the same prepared message to it (`EmailBatch.typed`).
 
 A well-formed address can still be dead: `privacy@agedleadstore.com` bounced (`525 5.7.13 Disabled recipient address`), so the directory now uses the
 `info@agedleadstore.com` its own opt-out page lists. A bounce reported by a person is fixed by editing that site's `contact_email` (and its `contact_email_source`) in `directory/`.
@@ -287,6 +315,27 @@ The pages the policy scrape found were then loaded in the live scan (69 sites, 5
 2026-11-15, `ididata.com` could not be submitted (seen on a phone): its recorded page `/opt-out-policy/` is IDI's non-disclosure form for people with a legal right or a risk of harm (it requires one of those two bases, asks for the law or threat, and its own text says residents of the listed privacy-law states should use the Do Not Sell page instead), so the app was filling a basis nobody can honestly claim. The directory now points at `/do-not-sell-my-personal-information/`, the CCPA form (name, address, six-month residence, phone, email, birth date). That page and the old one hide a bot trap (`.hpvalidcheck`: `height:0; overflow:hidden; left:-8000px`) whose menus and "I agree" box make the page's own submit silently do nothing if anything is put in them; a field is now never treated as visible when it is off-screen or inside a zero-height clipped parent (page scripts `discover-forms`, end to end `bottrap`, a guard: the fill was not seen touching the trap in the fixture).
 2026-11-15: on the no-form screen of a site whose address was found on its own page (`socialcatfish.com`), Write the email did nothing, because the screen built the message from the directory entry (no address) instead of the offer's entry that carries the found one. It now uses `AssistedRunner.noFormEntry`.
 2026-11-16, "We aren't autofilling" (Redi-Data, Definitive Healthcare: forms built by the page's script, empty on a phone with the cursor in the first box). Every fill (`WebAssistedPage.refill()`: the first fill, Fill again in the ••• menu, and the fill before each send) now reads the page again first (`adoptNewForm(force: true)`): boxes and forms that appeared after the first look are tagged and filled too, where before only the boxes tagged at first discovery were. That rescan ignores the "you are typing" pause, because the person asked for the fill, so an empty box they are in is filled as well. What they typed stays theirs (a box with real input carries their mark and is never overwritten). The page watcher's own rescans (`PageFlow.watch`, terms, scrolling) still wait while they type.
+
+2026-12-03, Fill the form again reads the page the way opening the site does. Opening a site reads the page hard: it presses a request button ("Delete my data"),
+picks a name tab or a rights choice, answers country and state menus that hide the form, presses an intro Next, waits for frames and for a page still being
+built, opens folded sections, and then takes the best-scoring form. Fill again only glanced at the page as it stood (no clicks, no wait for frames, and a form
+not seen before preferred over the best one), so after the person went to another page or made a new form appear it could fill the wrong form or none. Both
+now use one function, `WebAssistedDriver.adoptForm`, with the settings the flow opened with (`FormReader`): Solve and send's ••• menu calls
+`WebAssistedPage.fillAgain()`, the guided steps' Fill again calls it through `WebGuidedPage.fillAgain(person:)` even when the address has not changed (for a site whose form we know, the boxes that form names are filled only when the read finds nothing to fill), and
+Email links' Fill in my details already read the page this way. What the person typed stays theirs. The quick rescan inside every fill (`adoptNewForm`, above)
+is unchanged: it runs on its own before each send, where clicking through the page would be wrong.
+
+The same day, "a lot of loading and then stopping and moving on" (i-360.com, a OneTrust portal behind a bot check, no email on file). Two causes, both fixed in
+`WebAssistedDriver`. A page still loading after the 15 s budget was given up as "would not load" even when it showed its text; now one that shows at least
+`enoughToShow` (40) characters is used as it is. And a page with no form was closed and then loaded a second time to hold it for the person; now Solve and
+send keeps the first one open (`keepHeld`, at most three) and shows it (`prepareHeld`), with Next site and Skip. The background run, with nobody to show it
+to, still closes it (`showsPagesToPerson`). A page the site refused ("403 Forbidden", a firewall's "Access denied": targetsmart.com, the same day) or one
+that is gone (404, 410) is not a page to show or read (a site that is down for now, 503, is still shown): `open` keeps `FormRun.pageRefused` or `FormRun.pageGone` as its reason and closes it, nothing is held, the
+run records that reason (Run now tries it again) and offers the site's email when it has one. No address is taken from such a page: the one on a firewall's
+page belongs to the firewall company (l2-data.com showed Sucuri's `privacy@sucuri.net`). A firewall's human check is still shown for the person to solve.
+
+The same day, a box named `fullname` got only the last name: its name holds `lname`, the short form of last name. `lname` no longer counts inside `fullname`
+(`testABoxNamedFullnameIsTheFullNameNotTheLastName`).
 2026-11-17, `peoplewhiz.com` (seen from Email links): its removal page opens on a name, city and state "Search Now" form under "Remove Your Personal Information From Our Search Results", which `LiveFormPicker.score` rated 1 (the "search" button counts as marketing, -6) against the 3 it needs, so nothing was filled and Fill did nothing. A "Search" / "Search Now" button no longer counts as marketing when the form's heading, the page's address, title or opening words say to remove your information, opt out, do not sell or delete (hyphens count, so `/remove-my-info` does). The same search box under a plain page, such as the top of its privacy policy, is still refused.
 A scan of every directory address's domain (2026-11-05) found two more: `fullcontact.com`'s was an image file name (`privacy-how-1@2x.png`, removed) and `usdatacorporation.com`'s policy
 misspells its own domain (now `info@usdatacorporation.com`). `generitech.com` (shared by eight entries) has no MX record but its host accepts mail, so it stays.

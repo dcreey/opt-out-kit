@@ -53,4 +53,55 @@ final class SiteViewLayoutUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["guided-progress"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["guided-more"].exists, "the guide's menu is on top")
     }
+
+    /// Fill the form again in the guided steps, on the same page, once a form is there that the first look did not see: one built 20 seconds in (`lateform`)
+    /// and one I bring up myself (`revealform`).
+    func testFillAgainFillsAFormThatAppearedLaterOrThatIBroughtUpMyself() throws {
+        let server = try FixtureBrokers.start()
+        for site in ["lateform", "revealform"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments
+            app.launch()
+            if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
+            app.tab("Sites", 1).tap()
+            app.searchSites(site)
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-site-'")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "\(site): the fixture site is listed"); row.tap()
+            let guide = app.buttons["guide-me"]
+            XCTAssertTrue(guide.waitForExistence(timeout: 10), "\(site): its page offers the guide"); guide.tap()
+            XCTAssertTrue(app.webViews.staticTexts["Privacy requests"].waitForExistence(timeout: 30), "\(site): the page is open in the guide: \(app.debugDescription)")
+            fillAgainFindsTheForm(app, site: site, menu: "guided-more", again: "guided-fill-again")
+            XCTAssertTrue(server.sentSites.isEmpty, "\(site): Fill again never sends")
+            app.terminate()
+        }
+    }
+
+    /// Fill the form again in the guided steps reads the page the way opening a site does (2026-12-03): I went on to another page myself, its form shows only
+    /// after "Delete my data", and Fill again presses it and fills the form. The site has a known form, whose boxes are not on this page.
+    func testFillAgainOnAPageIWentToFindsAndFillsItsFormLikeOpeningTheSite() throws {
+        let server = try FixtureBrokers.start()
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments
+        app.launch()
+        if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
+        app.tab("Sites", 1).tap()
+        app.searchSites("movedform")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-site-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the fixture site is listed"); row.tap()
+        let guide = app.buttons["guide-me"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10), "its page offers the guide"); guide.tap()
+        let next = app.webViews.links["Next page"]
+        XCTAssertTrue(next.waitForExistence(timeout: 30), "the opt-out page, with no form, is open in the guide: \(app.debugDescription)")
+        next.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Your privacy choices"].waitForExistence(timeout: 10), "I am on the next page")
+        app.buttons["guided-more"].tap()
+        let again = app.buttons["guided-fill-again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "Fill the form again is in the menu")
+        again.tap()
+        let name = app.webViews.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "the form behind Delete my data is open: \(app.debugDescription)")
+        let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS 'Pat'"), object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 20), .completed, "my name is filled in: \(String(describing: name.value))")
+        XCTAssertTrue(server.sentSites.isEmpty, "Fill again never sends")
+    }
 }

@@ -19,6 +19,9 @@ private final class ScriptedGuidedPage: GuidedPage {
     func visibleText() async -> String { text }
     func fill(_ values: [FieldValue]) async -> Int { fills += 1; return fillCount }
     func scanAndFill(person: Person) async -> Int { scans += 1; return scanCount }
+    /// Fill the form again: the page reads itself again as when it was first scanned (`WebGuidedPage.fillAgain`).
+    private(set) var rereads = 0
+    func fillAgain(person: Person) async -> Int { rereads += 1; return scanCount }
     func blockers() async -> [AssistedBlocker] { defer { polls += 1 }; return blockerScript[min(polls, blockerScript.count - 1)] }
     func send(_ values: [FieldValue]) async -> SubmitOutcome { defer { sends += 1 }; return sendOutcomes[min(sends, sendOutcomes.count - 1)] }
     func close() { closed = true }
@@ -66,8 +69,28 @@ final class GuidedRunnerTests: XCTestCase {
         XCTAssertEqual(page.fills, 0, "there were no known fields to fill")
         XCTAssertEqual(r.flow.index, 2, "filled: the person checks and submits next")
         r.fillAgain()
-        await settle(r) { page.scans >= 2 }
-        XCTAssertEqual(page.scans, 2, "the menu button tries the scan again, at any step")
+        await settle(r) { page.rereads >= 1 }
+        // Fill the form again reads the page as it is now, the way the first scan did, even on the same address (2026-12-03: it reused the first read).
+        XCTAssertEqual(page.rereads, 1, "the menu button reads the page again and fills it, at any step")
+        XCTAssertEqual(page.scans, 1, "not the first scan's shortcut, which keeps what it read when the address has not changed")
+        r.cancel(); await task.value
+    }
+
+    func testFillAgainOnASiteWithAKnownFormReadsThePageFirstAndUsesTheKnownBoxesOnlyWhenThatFindsNothing() async {
+        let page = ScriptedGuidedPage(), log = Log()
+        let r = runner(manualPlan(), page: page, log: log, fill: [FieldValue(name: "name", type: "text", candidates: ["Pat Example"], label: "Full name")])
+        let task = Task { await r.run() }
+        await settle(r) { page.fills >= 1 || page.scans >= 1 }
+        let fillsBefore = page.fills
+        r.fillAgain()
+        await settle(r) { page.rereads >= 1 }
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(page.rereads, 1, "the page is read as when a site opens, even for a site whose form we know")
+        XCTAssertEqual(page.fills, fillsBefore, "it filled something, so the known boxes are not filled over it")
+        page.scanCount = 0
+        r.fillAgain()
+        await settle(r) { page.fills > fillsBefore }
+        XCTAssertEqual(page.rereads, 2); XCTAssertEqual(page.fills, fillsBefore + 1, "nothing found on the page: the known boxes are filled")
         r.cancel(); await task.value
     }
 
