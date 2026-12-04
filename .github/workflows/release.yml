@@ -1,0 +1,38 @@
+name: 'Release'
+
+# Publishes the GitHub release for an App Store build, once it has passed every test. Started by pushing a tag `v<version>-<build>` (such as v1.0-71)
+# for a commit on main:  git tag v1.0-71 && git push origin v1.0-71
+# It checks the tag (its form, that its commit is on main, that its build is the app's CFBundleVersion), waits for CI on that commit, starts the
+# Integration workflow on the tag unless a run for the commit is already going or passed, waits for it, and only then publishes the release. A release
+# that exists therefore always passed CI and Integration. Only GitHub's own token, for this job alone; no action but the checkout. A release made with that
+# token starts no other workflow, so Integration is not run twice. tools/release_publish.sh does the work; docs/TESTING.md, "Releasing".
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: 'release-${{ github.ref }}'
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 'Test and publish the release'
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 360          # CI, then Integration (up to two hours when macOS machines are short)
+    permissions:
+      contents: 'write'          # create the release
+      actions: 'write'           # start Integration
+    steps:
+      - uses: 'actions/checkout@v4'
+        with:
+          fetch-depth: 0          # main's history, to check the tag's commit is on it
+          persist-credentials: false
+      - name: 'Check the tag, wait for CI and Integration, publish'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          REPO: '${{ github.repository }}'
+          TAG: '${{ github.ref_name }}'
+          SHA: '${{ github.sha }}'
+        run: 'tools/release_publish.sh'

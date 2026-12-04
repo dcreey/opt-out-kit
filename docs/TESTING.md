@@ -110,9 +110,13 @@ fix on a phone within minutes, so a TestFlight upload needs only the unit tests:
 - **TestFlight:** `tools/release_testflight.sh` runs `tools/release_gate.py --for testflight` first and stops unless the working copy is clean, the
   commit is on GitHub's `main` and the CI workflow (unit tests) succeeded for exactly that commit. Push, wait for CI, run the script.
 - **App Store:** a build is submitted for review only after `tools/release_gate.py --sha <the build's commit>` passes (without `--for testflight`): the same
-  checks, and the Integration workflow (the UI tests and the run over every site) also succeeded for exactly that commit. To get there, publish a GitHub
-  release for the commit (Releases, Draft a new release, a tag such as `v1.0-49`), which starts Integration on it, or start Integration by hand
-  (Actions, Integration, Run workflow, on `main`). A failing integration test is fixed, or the release held, before the build goes to review.
+  checks, and the Integration workflow (the UI tests and the run over every site) also succeeded for exactly that commit. To get there, push a tag
+  `v<version>-<build>` for the build's commit (`git tag v1.0-71 <commit> && git push origin v1.0-71`). `.github/workflows/release.yml` then checks the tag
+  (its form, its commit on main, its build the app's `CFBundleVersion`), waits for CI on the commit, starts Integration on the tag unless a run for that
+  commit is already going or passed (a push to `integration/...` counts), waits for it, and only then publishes the GitHub release
+  (`tools/release_publish.sh`). A release that exists has passed both. It uses only GitHub's own token, for that job alone (write to releases, start a
+  workflow), and no action but the checkout; a release made with that token starts no other workflow, so Integration is not run twice. A release
+  published by hand from the Releases page still starts Integration too. A failing integration test is fixed, or the release held, before the build goes to review.
 
 The gate reads GitHub's public API (no login), which answers 60 requests an hour and refuses the rest; the gate then says so and how to go on. When the
 owner has seen the required runs pass for the commit on GitHub themselves, `--confirmed <commit>` (on `release_gate.py` or `release_testflight.sh`) skips

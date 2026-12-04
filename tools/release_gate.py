@@ -15,7 +15,8 @@ from GitHub's public API (no login):
   - the CI workflow (.github/workflows/ci.yml, unit tests) succeeded for exactly this commit,
   - for the App Store only: the Integration workflow (.github/workflows/integration.yml) succeeded for exactly this commit.
 TestFlight is the owner's own test channel, and builds go there to try a fix on a phone within minutes; Integration takes up to two hours. A build is
-submitted for App Store review only after this gate passes for its commit without --for testflight. docs/TESTING.md, "Releasing".
+submitted for App Store review only after this gate passes for its commit without --for testflight. Pushing a tag v<version>-<build> runs
+.github/workflows/release.yml, which publishes the GitHub release only once both passed. docs/TESTING.md, "Releasing".
 """
 import argparse, json, subprocess, sys, urllib.request
 
