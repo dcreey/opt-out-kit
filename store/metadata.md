@@ -25,8 +25,8 @@ It keeps a directory of about 830 data brokers, works out the best way to opt ou
 
 HOW IT WORKS
 • A daily queue. Each day you pick one kind of broker, such as people search, ad tech or recruiting data, and work through a short batch.
-• It fills the form for you. Exnay opens the broker's own opt-out page and fills in your details. The app never solves a human check: those, and anything it cannot finish, are left to you.
-• Email when that is the way. One opt-out email to the day's sites, sent from your own mail app.
+• It fills the form for you. Exnay opens the broker's own opt-out page and fills in your details. The app never solves a human check: those, and anything it cannot finish, are left to you. If the page says something is wrong, or nothing happens when you press its button, Exnay tells you what it found and what to try next.
+• Email when that is the way. One opt-out email to the day's sites, sent from your own mail app, with your other names and past addresses so a record under any of them is found. When a page shows a privacy address instead of a form, Exnay writes that email too.
 • Email links. When a broker sends a link to confirm, share it to Exnay from your mail app and it opens the form for you.
 • Automatic protection (optional). Exnay tries every site it can without you, sends again every 3 months to the ones that went through, and re-tests every site every 6. Whatever does not go through comes to you, with the reason.
 • Reminders. Some opt-outs do not last. Exnay brings sites back when it is time to repeat.
@@ -56,3 +56,16 @@ First release.
 
 **App Review notes**
 Exnay has no account or login. Open the app, add a profile (any name and a US address work), then open the Queue tab, pick a kind of broker and tap a site to see the page filled in. Automatic protection is off until the person turns it on at first use; once on, it fills and sends opt-out forms to broker sites itself (a full pass first, a repeat every 3 months and a full re-test every 6) and leaves anything with a human check to the person. The app contacts only the data-broker websites the person opens. The advertising ID is requested (App Tracking Transparency prompt) only when a broker's form asks for it, and is passed only to that form, solely to remove the person's phone from that broker's advertising profile (an advertising-related use). It is never stored, never sent to us (there is no server) and never used to track the person or show ads. Declared as Device ID, app functionality. Details: docs/ADVERTISING-ID.md in the public repository.
+
+## Screenshots and app preview
+
+Made from the app itself, on a 6.9-inch iPhone simulator, by `tools/store_media.sh <udid> <folder>` (`AppUITests/StoreMediaUITests.swift`, skipped unless the script
+gives it a folder). Every screen is a debug build's demo: a made-up profile (Pat Example), the real catalog, sending faked, so no broker is contacted. The script sets
+the status bar to 9:41 and full, light mode.
+
+- Screenshots, 1320 x 2868, in this order: 1 the first screen (step 1 automatic, step 2 semi-automatic), 2 home after the automatic run, 3 the automatic opt-out
+  page with its counts, 4 today's batch ("Tap to verify": only a person ticks a human check), 5 the Sites list, 6 Email links waiting on an email.
+- App preview, `preview.mp4`: Run now with its counts climbing, the run's report, home, today's batch and the Sites list. 886 x 1920, 30 fps, H.264 High 4.0,
+  a silent stereo AAC track (256 kbps, 44.1 kHz), played faster if needed to stay within 15 to 30 seconds.
+
+Uploaded to the en-US localization of the version through `tools/asc_api.py`. French, Spanish and German store pages do not exist yet.

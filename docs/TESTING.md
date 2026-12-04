@@ -263,6 +263,8 @@ which keeps comments and hand edits and writes this style; each reader was check
 
 **`.github/workflows/integration.yml`: the integration tests, for a release.** On a published GitHub release and by hand: the UI tests (`OptOutKitUITests`)
 in 5 shards, built and handed over the same way. On a release, by hand and weekly (Mondays): the automatic run over every site (see below).
+`StoreMediaUITests` is not a test of behaviour: it makes the App Store screenshots and preview for `tools/store_media.sh` (store/metadata.md) and skips itself
+everywhere else, so a shard that draws it passes in a second.
 
 `tools/ci_shards.py` shares the tests out (`--suite` picks the unit or the UI tests) so the shards end at about the same time: unit tests a class at a time (a class measured over 45 seconds, such as the
 web-view classes, one test at a time), UI tests one test at a time (one UI class can take ten minutes). Each is weighed by the seconds it took in the last measured run (`tools/ci_timings.json`); one never measured is estimated
