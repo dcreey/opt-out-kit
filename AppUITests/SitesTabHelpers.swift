@@ -25,10 +25,12 @@ extension XCUIApplication {
 }
 
 extension XCUIApplication {
-    /// Opens the profile editor from the top bar. A tap as the app finishes launching can come to nothing (twice in four runs on a Mac's simulator,
-    /// 2026-12-04, where the next run passed): taps again, up to three times, until the editor shows.
+    /// Opens the profile editor from the top bar. With a history (`-uitest-seed-history`) the "Welcome back" summary comes up a moment after launch and
+    /// covers the button: a tap that landed under it came to nothing (2026-12-04 and 05, on a Mac's simulator). So the summary is closed first, and the
+    /// button tapped again, up to three times, until the editor shows.
     func openProfileEditor() {
         for _ in 0..<3 where !textFields["legal-first"].exists {
+            if buttons["summary-continue"].exists { buttons["summary-continue"].tap() }
             buttons["profile-button"].tap()
             _ = textFields["legal-first"].waitForExistence(timeout: 5)
         }

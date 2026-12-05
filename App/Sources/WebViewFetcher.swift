@@ -105,6 +105,7 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     private override init() {
         MainThreadWatch.note("making a page")
+        WebKitWarmUp.done()
         let bin = PageActivity.bin
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -122,7 +123,9 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             config.userContentController.add(activityReporter, contentWorld: .page, name: "ookActivity")
             config.userContentController.addUserScript(WKUserScript(source: Self.activityScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        MainThreadWatch.note("making a page: the web view")
         webView = NoAccessoryWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 800), configuration: config)
+        MainThreadWatch.note("making a page: after the web view")
         super.init()
         reporter.session = self
         activityReporter.session = self
@@ -138,7 +141,9 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         (webView as? NoAccessoryWebView)?.parked = true
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         // Behind everything else in the window, so even a moment of full opacity is covered by the app.
+        MainThreadWatch.note("making a page: parking it")
         (scene?.keyWindow ?? scene?.windows.first)?.insertSubview(webView, at: 0)
+        MainThreadWatch.note("page made")
     }
 
     static func run(maxWait: TimeInterval, terms: TermsPolicy? = nil, domain: String = "",
@@ -228,7 +233,8 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         // A site that drops the first attempt, or that is slow to answer, is tried again before the page is given up on.
         var attempt = 0
         while true {
-            do { try await wait(limit: deadline == nil ? 50 : request.timeoutInterval + 1) { self.webView.load(request) }; return }
+            MainThreadWatch.note("loading a page")
+            do { try await wait(limit: deadline == nil ? 50 : request.timeoutInterval + 1) { self.webView.load(request) }; MainThreadWatch.note("page loaded"); return }
             catch {
                 attempt += 1
                 if let deadline {
@@ -259,7 +265,8 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         // failed `testFillsTheFormWaitsForAPersonToClearTheCheck...` with the one retry this had).
         var attempt = 0
         while true {
-            do { try await wait { self.webView.loadHTMLString(html, baseURL: base) }; return }
+            MainThreadWatch.note("loading a page")
+            do { try await wait { self.webView.loadHTMLString(html, baseURL: base) }; MainThreadWatch.note("page loaded"); return }
             catch where !(error is CancellationError) && (error as? URLError)?.code != .timedOut && !abandoned && attempt < 2 {
                 attempt += 1
                 NSLog("OOK loadHTML failed, loading again (%d): %@", attempt, "\(error)")
@@ -300,6 +307,7 @@ final class WebViewSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     /// Waits until the visible text stops changing, so "loading..." screens give way to the real results.
     private func settle(maxWait: TimeInterval) async {
+        MainThreadWatch.note("waiting for the page to settle")
         let deadline = Date().addingTimeInterval(maxWait)
         var last = -1, stable = 0
         // Looked at every quarter second; settled once loaded and unchanged for `PageSettle.quietFor` (it was two seconds, looked at every half second).
@@ -795,4 +803,28 @@ final class NoAccessoryWebView: WKWebView {
     }
     override var canBecomeFirstResponder: Bool { parked ? false : super.canBecomeFirstResponder }
     override func becomeFirstResponder() -> Bool { parked ? false : super.becomeFirstResponder() }
+}
+
+
+/// Starts WebKit while the app opens, so the first page of a run does not. The first web view an app makes loads WebKit and starts its helper processes on
+/// the main thread: on GitHub's simulator that held the screen for about 2 seconds as a run made its first page (2026-12-04 and 05,
+/// `testTheScreenKeepsAnsweringWhileARunWorks`), while the person may be scrolling. One blank web view, with nothing stored and no network, is made a
+/// moment after launch and kept until the first real page is made (or a minute), so WebKit is already up when a run needs it.
+@MainActor enum WebKitWarmUp {
+    private static var view: WKWebView?
+    private static var started = false
+
+    static func start() {
+        guard !started else { return }
+        started = true
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let blank = WKWebView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), configuration: config)
+        blank.loadHTMLString("<html></html>", baseURL: nil)
+        view = blank
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { done() }
+    }
+
+    /// A real page was made (or the minute is up): the blank one is let go.
+    static func done() { view = nil; started = true }          // a run that made its page first needs no warm-up
 }

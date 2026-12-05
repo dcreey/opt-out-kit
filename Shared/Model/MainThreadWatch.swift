@@ -9,6 +9,8 @@ enum MainThreadWatch {
     private static let lock = NSLock()
     private nonisolated(unsafe) static var step = "idle"
     private nonisolated(unsafe) static var worst: (ms: Int, step: String) = (0, "")
+    /// Every stall counted, oldest first (the newest 20), so a failure says whether it was one page or every page.
+    private nonisolated(unsafe) static var all: [String] = []
 
     /// The run's current step, for a stall's report. Cheap: a lock and a string.
     static func note(_ s: String) {
@@ -17,7 +19,23 @@ enum MainThreadWatch {
         #endif
     }
 
-    static var report: String { lock.lock(); defer { lock.unlock() }; return "\(worst.ms)ms \(worst.step)" }
+    /// The worst stall, then every one counted: "1981ms making a page: the web view | 1981ms making a page: the web view; 300ms filling".
+    static var report: String { lock.lock(); defer { lock.unlock() }; return "\(worst.ms)ms \(worst.step)" + (all.isEmpty ? "" : " | " + all.joined(separator: "; ")) }
+
+    /// How long the main thread alone held the screen: the gap less the time the whole app was paused.
+    static func heldMs(gap: TimeInterval, paused: TimeInterval) -> Int { Int(max(0, gap - paused) * 1000) }
+
+    /// Counts a stall of `ms` during `during`: over 250 ms, and only once a run has begun (launching the app stalls too, 1.7 s on GitHub's runner, and
+    /// that is not the run's doing). Keeps the worst and the newest 20.
+    static func count(_ ms: Int, during: String) {
+        guard ms > 250, during != "idle" else { return }
+        lock.lock(); defer { lock.unlock() }
+        if ms > worst.ms { worst = (ms, during) }
+        all = Array((all + ["\(ms)ms \(during)"]).suffix(20))
+    }
+
+    /// Forgets every stall counted (for tests).
+    static func reset() { lock.lock(); worst = (0, ""); all = []; step = "idle"; lock.unlock() }
 
     static func startIfAsked() {
         #if DEBUG
@@ -48,14 +66,10 @@ enum MainThreadWatch {
                     nap(0.01)
                 }
                 box.lock(); let gap = answered.timeIntervalSince(asked); box.unlock()
-                let ms = Int(max(0, gap - paused) * 1000)
                 if Int(gap * 1000) > 250 {
                     NSLog("OOK main stall %dms during %@ (%dms of it the whole app was paused)", Int(gap * 1000), during, Int(paused * 1000))
                 }
-                if ms > 250 {
-                    // Only stalls once a run has begun count: launching the app stalls too (1.7 s on GitHub's runner), and that is not the run's doing.
-                    lock.lock(); if during != "idle", ms > worst.ms { worst = (ms, during) }; lock.unlock()
-                }
+                count(heldMs(gap: gap, paused: paused), during: during)
             }
         }
         thread.qualityOfService = .userInteractive
