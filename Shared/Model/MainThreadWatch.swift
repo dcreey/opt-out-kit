@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Finds what makes the screen stop answering during a run (debug builds, with `-uitest-watch-main`): a background thread asks the main thread to answer
-/// every 50 ms, and a gap of more than 250 ms is a stall, recorded with the step the run was on (`MainThreadWatch.note`). The worst one is shown in a hidden
+/// every 50 ms, and a gap of more than 250 ms, less any time the watchdog itself was not let run (the whole app paused), is a stall, recorded with the step the run was on (`MainThreadWatch.note`). The worst one is shown in a hidden
 /// label (`main-stalls`) that `FixtureJourneyUITests.testTheScreenKeepsAnsweringWhileARunWorks` reads. Release builds compile it to nothing.
 /// Reported: "the app tends to freeze while the automatic run is happening; I can't scroll; it's stuck for 5 seconds or so" (2026-11-23).
 enum MainThreadWatch {
@@ -29,17 +29,30 @@ enum MainThreadWatch {
                 let asked = Date()
                 lock.lock(); let during = step; lock.unlock()
                 DispatchQueue.main.async { box.lock(); answered = Date(); box.unlock() }
-                Thread.sleep(forTimeInterval: 0.05)
-                // Wait for this question's answer, measuring how long the main thread took to get to it.
+                var paused: TimeInterval = 0
+                var woke = asked
+                // Sleeps, adding any lateness in waking (beyond a 10 ms allowance) to the time the whole app was paused.
+                func nap(_ seconds: TimeInterval) {
+                    Thread.sleep(forTimeInterval: seconds)
+                    let now = Date()
+                    paused += max(0, now.timeIntervalSince(woke) - seconds - 0.01)
+                    woke = now
+                }
+                nap(0.05)
+                // Wait for this question's answer, measuring how long the main thread took to get to it. The watchdog wakes every 10 ms meanwhile: when
+                // it wakes late too, the whole app was paused (a busy machine: GitHub's simulator stalled 1.8 s "after recording a result" on
+                // 2026-12-04 in a run whose same tests passed on another machine), and that time is not the main thread's doing.
                 while true {
                     box.lock(); let a = answered; box.unlock()
                     if a >= asked { break }
-                    Thread.sleep(forTimeInterval: 0.01)
+                    nap(0.01)
                 }
                 box.lock(); let gap = answered.timeIntervalSince(asked); box.unlock()
-                let ms = Int(gap * 1000)
+                let ms = Int(max(0, gap - paused) * 1000)
+                if Int(gap * 1000) > 250 {
+                    NSLog("OOK main stall %dms during %@ (%dms of it the whole app was paused)", Int(gap * 1000), during, Int(paused * 1000))
+                }
                 if ms > 250 {
-                    NSLog("OOK main stall %dms during %@", ms, during)
                     // Only stalls once a run has begun count: launching the app stalls too (1.7 s on GitHub's runner), and that is not the run's doing.
                     lock.lock(); if during != "idle", ms > worst.ms { worst = (ms, during) }; lock.unlock()
                 }

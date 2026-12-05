@@ -24,16 +24,38 @@ struct FixtureBrokers {
             XCTFail("the fixture brokers are not set up: run these tests with tools/run_e2e.sh", file: file, line: line); throw URLError(.cannotConnectToHost)
         }
         let brokers = FixtureBrokers(url: url, catalog: catalog)
-        // A busy machine can refuse a connection for a moment; ask for up to 30 seconds before calling the server gone. (On GitHub the first test of a shard
-        // was refused for 10 seconds by a server that answered every later test of the shard: run 45291764351, shard 2.)
-        let until = Date().addingTimeInterval(30)
-        var ready = brokers.get("__ready") != nil
-        while !ready && Date() < until { Thread.sleep(forTimeInterval: 0.5); ready = brokers.get("__ready") != nil }
+        // A busy machine can refuse a connection for a moment; ask for up to 30 seconds before calling the server gone. The first test of a shard to ask
+        // waits up to 3 minutes: on GitHub the simulator, just booted, could not reach a server that answered every later test of the shard (refused for
+        // 10 seconds in run 45291764351, shard 2; for over 30 seconds in run 47410948399, shard 3), so the first ask waits for the simulator, not the server.
+        let started = Date(), until = started.addingTimeInterval(answeredOnce ? 30 : 180)
+        var (ready, why) = brokers.probe()
+        while !ready && Date() < until { Thread.sleep(forTimeInterval: 0.5); (ready, why) = brokers.probe() }
         guard ready else {
-            XCTFail("the fixture server is not answering at \(url): tools/run_e2e.sh starts it (python3 fixtures/server.py)", file: file, line: line); throw URLError(.cannotConnectToHost)
+            XCTFail("the fixture server is not answering at \(url) after \(Int(Date().timeIntervalSince(started))) s (\(why)): tools/run_e2e.sh starts it (python3 fixtures/server.py)",
+                    file: file, line: line); throw URLError(.cannotConnectToHost)
         }
+        if Date().timeIntervalSince(started) > 2 { print("FixtureBrokers: the server answered after \(Int(Date().timeIntervalSince(started))) s (first ask: \(!answeredOnce))") }
+        answeredOnce = true
         _ = brokers.send("POST", "__reset")
         return brokers
+    }
+
+    /// Whether the server has answered once in this test run (the first ask waits longer: see `start`).
+    private nonisolated(unsafe) static var answeredOnce = false
+
+    /// Asks the server whether it is up: true, or false and why not.
+    private func probe() -> (Bool, String) {
+        var request = URLRequest(url: url.appendingPathComponent("__ready"))
+        request.timeoutInterval = 5
+        var result = (false, "no answer in 6 s")
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode
+            result = status == 200 ? (true, "") : (false, error.map { "\($0.localizedDescription), code \(($0 as NSError).code)" } ?? "status \(status ?? 0)")
+            done.signal()
+        }.resume()
+        _ = done.wait(timeout: .now() + 6)
+        return result
     }
 
     /// The launch arguments that point the app at the fixture catalog.

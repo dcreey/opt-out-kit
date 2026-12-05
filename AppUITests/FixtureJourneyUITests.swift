@@ -23,7 +23,7 @@ final class FixtureJourneyUITests: UITestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-only-domains", Self.runNowDomains] + server.launchArguments
         app.launch()
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         app.fillRequiredProfile()
         app.buttons["editor-done"].tap()
         app.tab("Settings", 3).tap()
@@ -715,7 +715,7 @@ final class FixtureJourneyUITests: UITestCase {
         app.launchArguments = ["-uitest-reset", "-only-domains", "slow-1.fixture.test"] + server.launchArguments
         app.launch()
         func shot(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         app.fillRequiredProfile()
         app.buttons["editor-done"].tap()
         app.tab("Settings", 3).tap()
@@ -836,7 +836,7 @@ final class FixtureJourneyUITests: UITestCase {
     }
 
     private func startRunNow(_ app: XCUIApplication) {
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         app.fillRequiredProfile()
         app.buttons["editor-done"].tap()
         app.tab("Settings", 3).tap()

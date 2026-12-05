@@ -48,7 +48,7 @@ final class AutoProtectionUITests: UITestCase {
         app.launchArguments = ["-uitest-reset", "-uitest-fake-submit", "-uitest-fake-scan"] + XCUIApplication.fewSites
         app.launch()
         // Give the owner a name and email so forms can be filled.
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         app.fillRequiredProfile()
         app.buttons["editor-done"].tap()
         app.tab("Settings", 3).tap()

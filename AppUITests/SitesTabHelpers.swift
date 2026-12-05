@@ -25,6 +25,15 @@ extension XCUIApplication {
 }
 
 extension XCUIApplication {
+    /// Opens the profile editor from the top bar. A tap as the app finishes launching can come to nothing (twice in four runs on a Mac's simulator,
+    /// 2026-12-04, where the next run passed): taps again, up to three times, until the editor shows.
+    func openProfileEditor() {
+        for _ in 0..<3 where !textFields["legal-first"].exists {
+            buttons["profile-button"].tap()
+            _ = textFields["legal-first"].waitForExistence(timeout: 5)
+        }
+    }
+
     /// With the profile editor open: fills the required details (legal name, current address and, for the owner, the email)
     /// with a made-up person. Pass `email: nil` for a relative's profile, which has no email field.
     func fillRequiredProfile(first: String = "Pat", last: String = "Example", street: String = "1 Main St", city: String = "Springfield",

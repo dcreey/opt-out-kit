@@ -113,9 +113,12 @@ fix on a phone within minutes, so a TestFlight upload needs only the unit tests:
   checks, and the Integration workflow (the UI tests and the run over every site) also succeeded for exactly that commit. To get there, push a tag
   `v<version>-<build>` for the build's commit (`git tag v1.0-71 <commit> && git push origin v1.0-71`). `.github/workflows/release.yml` then checks the tag
   (its form, its commit on main, its build the app's `CFBundleVersion`), waits for CI on the commit, starts Integration on the tag unless a run for that
-  commit is already going or passed (a push to `integration/...` counts), waits for it, and only then publishes the GitHub release
-  (`tools/release_publish.sh`). A release that exists has passed both. It uses only GitHub's own token, for that job alone (write to releases, start a
-  workflow), and no action but the checkout; a release made with that token starts no other workflow, so Integration is not run twice. A release
+  commit is already going (any state but finished, "requested" included), passed, or failed only for want of machines (a push to `integration/...` counts;
+  with none, it asks again a minute later before starting one, so two runs never compete for the few macOS machines), waits for it, and only then publishes
+  the GitHub release (`tools/release_publish.sh`). When the only jobs that did not pass are ones GitHub gave no machine ("not acquired by Runner") or shards
+  that failed only waiting for shard 0's build, it runs those jobs again, up to 3 times; a test that failed is never run again. Pushing the tag is enough:
+  no `integration/...` push is needed beside it. A release that exists has passed both. It uses only GitHub's own token, for that job alone (write to releases, start a
+  workflow and run its jobs again), and no action but the checkout; a release made with that token starts no other workflow, so Integration is not run twice. A release
   published by hand from the Releases page still starts Integration too. A failing integration test is fixed, or the release held, before the build goes to review.
 
 The gate reads GitHub's public API (no login), which answers 60 requests an hour and refuses the rest; the gate then says so and how to go on. When the
@@ -156,7 +159,7 @@ of history, and the app stalled every few seconds during a run). Three layers, c
 | --- | --- | --- |
 | Work counts | How often expensive work is done, not how long it takes, so it holds on any machine: the plan is rebuilt once when a run ends, not after each site (`ResumeAppTests.testARunRebuildsThePlanOnceWhenItEndsNotAfterEverySite`); the semi-automated queue is worked out once per plan and kept through a run (`ResumeAppTests.testTheQueueTabWorksTheQueueOutOncePerPlanAndKeepsItThroughARun`); the queue looks at each form once for a typed code (`VerifyTaskTests.testTheQueueLooksAtEachFormOnceForATypedCode`, with a counting check passed in) | Mac, every push |
 | A time budget with a phone's history | `PerformanceBudgetTests.testTheScreensStayQuickDuringARunWithAPhonesHistory`: the whole catalog with ten attempts a site and a full run log (`AppModel.seedHistoryForTesting`), a run stopped after five sites, and every redraw during it timed (the Queue tab, the Sites tab, the automatic page). The median redraw must stay under 250 ms and the first after the run (which rebuilds the plan) under 1 s: about four times what a Mac's debug build takes now (62 ms and 158 ms), and far under the stall (664 ms a redraw, which fails it). It sends to five sites only: what the screens cost depends on how much the app holds, not on how many sites a run sends. About 3 s | Mac, every push |
-| The real app | `FixtureJourneyUITests.testTheScreenKeepsAnsweringWhileARunWorks`: SwiftUI's drawing and the real web view, which no Mac test sees, with months of history on the fixture sites the run leaves alone (`-uitest-seed-history`) and the debug watchdog recording the worst main-thread stall (limit 500 ms, a second until 2026-11-24; the watchdog counts stalls over 250 ms, and a Mac's simulator showed none with this history) | Simulator, Integration |
+| The real app | `FixtureJourneyUITests.testTheScreenKeepsAnsweringWhileARunWorks`: SwiftUI's drawing and the real web view, which no Mac test sees, with months of history on the fixture sites the run leaves alone (`-uitest-seed-history`) and the debug watchdog recording the worst main-thread stall, less any time the whole app was paused (the watchdog itself woke late: a busy machine), (limit 500 ms, a second until 2026-11-24; the watchdog counts stalls over 250 ms, and a Mac's simulator showed none with this history) | Simulator, Integration |
 
 A new computed value a screen reads, or new work after each site, goes into `PerformanceBudgetTests.redraw` (or gets a work count of its own). The budgets are
 times, so they are generous; when one fails, the test's attachment says the median, the worst and the redraw after the run.
@@ -179,7 +182,7 @@ real ones, and the engine, web view and page scripts do the same work they do on
   `http://127.0.0.1:8765`. A site's id names its page kind: `fx_<kind>_<n>` is shown `fixtures/pages/<kind>.html`.
 - `fixtures/server.py`: the web server (Python's standard library, nothing to install). It serves the pages, records what each form posted, and tells the
   tests (`GET /__received`, `POST /__reset`). It keeps a backlog of 128 waiting connections (the standard 5 overflows when a
-  web view loads a page while a test asks what was received, and macOS refuses the rest); a test asks for it for up to 30 seconds before saying it is gone,
+  web view loads a page while a test asks what was received, and macOS refuses the rest); a test asks for it for up to 30 seconds before saying it is gone (the first test of a run to ask, up to 3 minutes: a just-booted simulator on GitHub could not reach the server for over 30 seconds while every later test of the shard could), and says why the last ask failed,
   the Integration shard stops at once if it never comes up, and a shard with a failed test prints the end of the server's log.
 - `fixtures/build_catalog.sh`: compiles a catalog from the app's real laws, platforms, terms, page scripts and ZIP table with the fixture sites in place of
   the directory, using the same `catalog-builder` as the app's build.
