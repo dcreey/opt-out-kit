@@ -194,6 +194,22 @@ real ones, and the engine, web view and page scripts do the same work they do on
   loopback server (`URL.isSecureWebPage`; a loopback IP address is outside App Transport Security). The shipped app opens only its bundled catalog.
 - `AppUITests/FixtureBrokers.swift`: the tests' side: the launch arguments, and what the server received (`sentSites`, `requests`).
 
+### Under load like GitHub's
+
+GitHub's macOS runner is a virtual machine on shared hardware: the whole simulator stops for a moment and carries on, so a tap can reach the app seconds after
+it was sent and the screen can have changed in between (a tap arrived 9 s late, 2026-12-05). Loading the Mac with other work does not do that (macOS keeps the
+simulator responsive), so those failures did not show on a Mac. `tools/slow_sim.py` runs a command with the booted simulator under that kind of load: every
+process of the simulator is paused for a random moment (up to `--max-pause`, 2 s by default), again and again, and runs on the efficiency cores; at the end
+everything is resumed. It is for the tests you doubt, not the whole suite, and is not run by CI or Integration:
+
+    tools/slow_sim.py --seed 1 -- tools/run_e2e.sh -destination id=<udid> -test-iterations 3 -only-testing:OptOutKitUITests/AutoProtectionUITests/testDecliningAtFirstRunTurnsItOffAndTheQueueBannerDisappears
+
+`--seed` repeats a run's pauses. What it shows is not yet the same as GitHub: it pauses only the simulator's own processes, while the Mac's side that sends a
+test's touches keeps going, so a touch can arrive while the app is stopped. Under it, taps on the walkthrough's "Send opt-out requests automatically" switch
+are lost (the setting never changes; the command above failed 2 runs of 3, before and after build 74's fixes), where on GitHub one tap arrived 9 s late and
+did change it. Read a failure under it with the recording before trusting it. Its own rules (which processes are paused, how long) are in
+`tools/tests/test_slow_sim.py`.
+
 Page kinds so far (`fixtures/pages`; each is a site in `fixtures/sites`): `plain` (a form that confirms), `turnstile` (a Cloudflare box only the person can
 tap), `robot` ("I'm not a robot" tick box), `tiles` (request-type buttons that reveal the form), `reveal` ("Who is this request for?" that shows the form),
 `cookie` (a consent banner over the form), `iframe` (the form in a frame), `emaillink` (a confirmation that says an email is coming), `selfconfirm` (a page that

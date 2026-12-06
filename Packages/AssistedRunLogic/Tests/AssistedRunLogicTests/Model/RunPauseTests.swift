@@ -111,9 +111,14 @@ final class RunPauseTests: XCTestCase {
         let run = Task { await first.runAutoOptOut(for: me, submitter: Slow()) }
         var waited = 0
         while (first.autoProgress?.done ?? 0) < 2 && waited < 300 { try await Task.sleep(nanoseconds: 100_000_000); waited += 1 }
-        try await Task.sleep(nanoseconds: 300_000_000)          // the log is written off the main thread
-        // The app is closed here: what is saved says a run is under way, and nothing wrote a pause.
-        let again = model(HeadlessPlatform(), url: url)
+        // The app is closed here: what is saved says a run is under way, and nothing wrote a pause. The log and settings are written off the main thread, so
+        // the app is opened again until they are there (a fixed 0.3 s was too short on GitHub's runner, 2026-12-06).
+        var again = model(HeadlessPlatform(), url: url)
+        waited = 0
+        while (again.autoSettings.optOutResumePending != true || !events(again).contains(RunLog.Event.site.rawValue)) && waited < 100 {
+            try await Task.sleep(nanoseconds: 100_000_000); waited += 1
+            again = model(HeadlessPlatform(), url: url)
+        }
         first.stopAutoOptOut(); await run.value
         XCTAssertEqual(again.autoSettings.optOutResumePending, true)
         XCTAssertNil(again.autoSettings.pausedAt)
