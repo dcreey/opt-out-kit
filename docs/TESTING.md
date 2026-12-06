@@ -205,9 +205,10 @@ everything is resumed. It is for the tests you doubt, not the whole suite, and i
     tools/slow_sim.py --seed 1 -- tools/run_e2e.sh -destination id=<udid> -test-iterations 3 -only-testing:OptOutKitUITests/AutoProtectionUITests/testDecliningAtFirstRunTurnsItOffAndTheQueueBannerDisappears
 
 `--seed` repeats a run's pauses. What it shows is not yet the same as GitHub: it pauses only the simulator's own processes, while the Mac's side that sends a
-test's touches keeps going, so a touch can arrive while the app is stopped. Under it, taps on the walkthrough's "Send opt-out requests automatically" switch
-are lost (the setting never changes; the command above failed 2 runs of 3, before and after build 74's fixes), where on GitHub one tap arrived 9 s late and
-did change it. Read a failure under it with the recording before trusting it. Its own rules (which processes are paused, how long) are in
+test's touches keeps going, so a touch can arrive while the app is stopped. Under it, taps on switches are lost, whether a test taps the element or a point on
+the screen (the setting never changes; the command above failed 2 runs of 3 before and after build 74's fixes, and the Safety flags tests, which pass on
+GitHub, failed too), while taps on buttons work; on GitHub one tap arrived 9 s late and did change the switch. So a switch failing under it says nothing about
+the app; read any failure under it with the recording before trusting it. Its own rules (which processes are paused, how long) are in
 `tools/tests/test_slow_sim.py`.
 
 Page kinds so far (`fixtures/pages`; each is a site in `fixtures/sites`): `plain` (a form that confirms), `turnstile` (a Cloudflare box only the person can
