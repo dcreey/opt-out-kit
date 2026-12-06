@@ -168,10 +168,11 @@ struct OnboardingView: View {
                         Text("Automatic protection").font(.title.bold())
                         AutoExplainer()
                         VStack { AutoToggles(scan: .constant(false), optOut: $autoOptOut) }
-                        if autoOptOut {
-                            Label("To start, we need your legal name and current address. We ask for them next.", systemImage: "person.crop.circle.badge.checkmark")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
+                        // Always laid out, shown only while the switch is on: removing it moved the switch under a tap and the page's last lines, and on a slow
+                        // machine the switch kept showing on after it was turned off (2026-12-05).
+                        Label("To start, we need your legal name and current address. We ask for them next.", systemImage: "person.crop.circle.badge.checkmark")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .opacity(autoOptOut ? 1 : 0).accessibilityHidden(!autoOptOut)
                         // The Start button is off until the email and the place's rules are done: say which, and take the person there.
                         if !emailValid {
                             Button { withAnimation { index = pages.count } } label: { Label("Add your email address to start", systemImage: "envelope") }

@@ -75,6 +75,7 @@ final class SolveAndSendUITests: UITestCase {
         app.buttons["assisted-more"].tap()
         let myData = app.buttons["assisted-my-data"]
         XCTAssertTrue(myData.waitForExistence(timeout: 5), "My data is in the … menu")
+        XCTAssertTrue(app.buttons["assisted-open-browser"].exists, "the page's items are listed even while it loads, so the menu never changes shape under a tap")
         myData.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS '@'")).firstMatch.waitForExistence(timeout: 5), "the person's email is listed to copy")
         XCTAssertTrue(app.buttons["assisted-maid"].exists, "the advertising ID (MAID) is offered too")

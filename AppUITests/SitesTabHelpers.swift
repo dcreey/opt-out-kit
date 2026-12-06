@@ -167,7 +167,11 @@ extension XCUIApplication {
         if (toggle.value as? String) == want { return }
         let inner = toggle.switches.firstMatch
         (inner.exists ? inner : toggle).tap()
-        if !toggle.becomes("value == '\(want)'", within: 3) { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        // On GitHub's runner a tap can arrive 9 s after it was sent, and a switch can be unreadable while the page redraws. A second tap then turned the switch
+        // back (2026-12-05), so it is tapped again only after a long wait, and only if it can be read and still has the old value.
+        if !toggle.becomes("value == '\(want)'", within: 15), toggle.exists, (toggle.value as? String) == (on ? "0" : "1") {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
         XCTAssertTrue(toggle.becomes("value == '\(want)'"), "the switch is \(on ? "on" : "off")", file: file, line: line)
     }
 }

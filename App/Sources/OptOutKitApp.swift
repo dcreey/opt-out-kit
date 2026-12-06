@@ -26,8 +26,11 @@ struct OptOutKitApp: App {
                 .overlay(alignment: .topLeading) { if ProcessInfo.processInfo.arguments.contains("-uitest-watch-main") { MainStallsLabel() } }
                 .onOpenURL { if let link = AppModel.sharedLink(in: $0) { model.incomingLink = link } }
                 .task { CheckScheduler.register(model: model) }
-                // WebKit is started a moment after the first screen shows, not by a run's first page (WebKitWarmUp).
-                .task { try? await Task.sleep(nanoseconds: 1_000_000_000); WebKitWarmUp.start() }
+                // WebKit is started once the walkthrough (or what's new) is closed, not by a run's first page and not while the person reads (WebKitWarmUp).
+                .task {
+                    repeat { try? await Task.sleep(nanoseconds: 1_000_000_000) } while model.pending != .nothing && !Task.isCancelled
+                    WebKitWarmUp.start()
+                }
                 // Low memory is how iOS ends an app in the background without a word: the run log says it came, so an export shows a run cut off that way.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in model.memoryWarning() }
         }
