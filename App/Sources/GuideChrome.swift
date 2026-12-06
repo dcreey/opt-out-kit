@@ -201,22 +201,22 @@ enum PageMenu {
     /// - idPrefix: prefix of the accessibility identifiers (assisted, guided, link).
     @MainActor @ViewBuilder
     static func items(web: WKWebView?, fillTitle: LocalizedStringKey = "Fill the form again", idPrefix: String, fillID: String = "fill-again", canFill: Bool = true, details: [DetailGroup] = [], browser: BrowserHandoff? = nil, anotherEmailStep: (() -> Void)? = nil, fill: @escaping () async -> Void) -> some View {
-        // The page's items are always listed, greyed out until the page is there: the menu never changes shape while it is open. When they appeared as the
-        // page loaded, the rest moved down under a finger and a tap meant for My data opened the browser (2026-12-06).
+        // The page's items are always listed and never greyed out: the menu does not change at all while it is open. When they appeared as the page loaded,
+        // the rest moved down under a finger and a tap meant for My data opened the browser; greyed out while a page reloaded, the open menu was redrawn under
+        // a tap on Skip this site (2026-12-06). Tapped before there is a page, they do nothing.
         let url = web?.url
-        Button { if let url { UIPasteboard.general.string = url.absoluteString } } label: { Label("Copy link", systemImage: "link") }.disabled(url == nil)
+        Button { if let url { UIPasteboard.general.string = url.absoluteString } } label: { Label("Copy link", systemImage: "link") }
         if let browser {
-            Button { if let url { browser.open(url) } } label: { Label("Open in my browser", systemImage: "safari") }
-                .disabled(url == nil).accessibilityIdentifier("\(idPrefix)-open-browser")
+            Button { if let url { browser.open(url) } } label: { Label("Open in my browser", systemImage: "safari") }.accessibilityIdentifier("\(idPrefix)-open-browser")
         }
         if let anotherEmailStep {
             Button(action: anotherEmailStep) { Label("There is another email step", systemImage: "envelope.badge") }.accessibilityIdentifier("\(idPrefix)-email-step")
         }
         Button {
-            Task { await PageFlow.reloadThenRefill(reload: { web?.reload() }, refill: fill) }
-        } label: { Label("Refresh the page", systemImage: "arrow.clockwise") }.disabled(web == nil).accessibilityIdentifier("\(idPrefix)-refresh")
-        Button { Task { await fill() } } label: { Label(fillTitle, systemImage: "square.and.pencil") }
-            .disabled(!canFill || web == nil).accessibilityIdentifier("\(idPrefix)-\(fillID)")
+            if let web { Task { await PageFlow.reloadThenRefill(reload: { web.reload() }, refill: fill) } }
+        } label: { Label("Refresh the page", systemImage: "arrow.clockwise") }.accessibilityIdentifier("\(idPrefix)-refresh")
+        Button { if web != nil { Task { await fill() } } } label: { Label(fillTitle, systemImage: "square.and.pencil") }
+            .disabled(!canFill).accessibilityIdentifier("\(idPrefix)-\(fillID)")
         Menu {
             Section("Advertising ID (MAID)") {
                 if let id = AdvertisingID.ifAllowed {
