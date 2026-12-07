@@ -108,7 +108,9 @@ Integration workflow it starts, is the step before a build is submitted for App 
 fix on a phone within minutes, so a TestFlight upload needs only the unit tests: Integration takes up to two hours.
 
 - **TestFlight:** `tools/release_testflight.sh` runs `tools/release_gate.py --for testflight` first and stops unless the working copy is clean, the
-  commit is on GitHub's `main` and the CI workflow (unit tests) succeeded for exactly that commit. Push, wait for CI, run the script.
+  commit is on GitHub's `main` and the CI workflow (unit tests) succeeded for exactly that commit. Push, wait for CI, run the script. The build number App Store
+  Connect gets is `project.yml`'s `CFBundleVersion`, never raised by Xcode (`manageAppVersionAndBuildNumber` off), so TestFlight's number is the tag's; an
+  upload of a number already used fails. (Until 2026-12-07 Xcode raised each by one: tag v1.0-79 is TestFlight build 80, so the next build is 81.)
 - **App Store:** a build is submitted for review only after `tools/release_gate.py --sha <the build's commit>` passes (without `--for testflight`): the same
   checks, and the Integration workflow (the UI tests and the run over every site) also succeeded for exactly that commit. To get there, push a tag
   `v<version>-<build>` for the build's commit (`git tag v1.0-71 <commit> && git push origin v1.0-71`). `.github/workflows/release.yml` then checks the tag
