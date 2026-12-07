@@ -1,5 +1,10 @@
 # Exnay (opt-out-kit)
 
+## Context
+
+`AGENTS.md` holds the developer context (how each flow works in detail, layout, tools, tests, status). `README.md` is for people: keep it to the minimum a
+person needs, and put anything about how the code or the flows work in `AGENTS.md` or `docs/`.
+
 ## Principles
 
 Read `docs/PRINCIPLES.md`. Never add a server, account, analytics, telemetry, paywall or anything that sends a person's data anywhere but the broker; if a task seems to need one, stop and ask.
@@ -13,7 +18,7 @@ sharing a row is aligned on one line. Use `IconRow` and `CountTile`; see `docs/U
 
 Every change to behavior updates the docs in the same piece of work, before it is committed:
 
-- Check the docs that cover the area you touched and edit them: `README.md` and `docs/` (`FORM-FILLING.md` for finding and filling forms and sending,
+- Check the docs that cover the area you touched and edit them: `AGENTS.md`, `README.md` and `docs/` (`FORM-FILLING.md` for finding and filling forms and sending,
   `UX.md` for screens and walkthroughs, `TESTING.md` for how each flow is tested, `REMINDERS.md`, `DIRECTORY.md`, `LOCALIZATION.md` and the rest as they apply).
 - A new rule, flow or screen gets its text, and its test goes in the "protected by" table or the flow table in `docs/TESTING.md`.
 - A fix that changes what an older line says is edited in place, so no doc contradicts the app.
