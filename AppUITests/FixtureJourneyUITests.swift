@@ -524,11 +524,11 @@ final class FixtureJourneyUITests: UITestCase {
         XCTAssertTrue(label.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)          // refreshed every second
         let stalls = label.label
-        let ms = Int(stalls.split(separator: "m").first ?? "") ?? 0
         let note = XCTAttachment(string: "worst main-thread stall: \(stalls)"); note.lifetime = .keepAlways; add(note)
         print("MainStalls: worst main-thread stall: \(stalls)")
-        // 500 ms (was 1 s until 2026-11-24): the watchdog counts stalls over 250 ms, and a Mac's simulator showed none with this history.
-        XCTAssertLessThan(ms, 500, "the screen stopped answering for \(stalls)")
+        // 500 ms for the app's own work (was 1 s until 2026-11-24): the watchdog counts stalls over 250 ms, and a Mac's simulator showed none with this
+        // history. 1 s while WebKit loads a page, which GitHub's simulator (no graphics processor) does in 300 to 650 ms on every run (`MainThreadWatch.limit`).
+        XCTAssertEqual(app.staticTexts["main-stalls-over"].label, "none", "the screen stopped answering for too long: \(stalls)")
     }
 
     /// The pages reported on 2026-11-23, in the app's real web view, sent by the background run with what each must receive:

@@ -25,6 +25,19 @@ final class MainThreadWatchTests: XCTestCase {
         XCTAssertEqual(Int(MainThreadWatch.report.split(separator: "m").first ?? ""), 1981, "the UI test reads the worst from the start")
     }
 
+    /// The app's own work may hold the screen up to 500 ms; WebKit loading a page up to 1 s (GitHub's simulator has no graphics processor). Every stall
+    /// over its limit is listed, not only the newest.
+    func testEachStallIsHeldToItsStepsLimit() {
+        XCTAssertEqual(MainThreadWatch.overLimits, "none")
+        MainThreadWatch.count(653, during: "loading a page")
+        MainThreadWatch.count(499, during: "filling")
+        XCTAssertEqual(MainThreadWatch.overLimits, "none")
+        MainThreadWatch.count(500, during: "making a page: the web view")
+        MainThreadWatch.count(1000, during: "loading a page")
+        for i in 1...25 { MainThreadWatch.count(300 + i, during: "page \(i)") }
+        XCTAssertEqual(MainThreadWatch.overLimits, "500ms making a page: the web view; 1000ms loading a page")
+    }
+
     /// Only the newest 20 are listed.
     func testTheListKeepsTheNewestTwenty() {
         for i in 1...25 { MainThreadWatch.count(300 + i, during: "page \(i)") }

@@ -11,6 +11,16 @@ enum MainThreadWatch {
     private nonisolated(unsafe) static var worst: (ms: Int, step: String) = (0, "")
     /// Every stall counted, oldest first (the newest 20), so a failure says whether it was one page or every page.
     private nonisolated(unsafe) static var all: [String] = []
+    /// Every stall over its step's limit (`limit(for:)`), all of them.
+    private nonisolated(unsafe) static var over: [String] = []
+
+    /// The longest the screen may stop answering during a step: 500 ms for the app's own work, 1 s while WebKit loads a page ("loading a page": its own
+    /// drawing and navigation on the main thread, which a Mac's simulator does in under 250 ms but GitHub's simulator, without a graphics processor, in
+    /// 300 to 650 ms on every run, 2026-12-06 and 07). Making the web view, the stall this was written for (1981 ms), is held to 500 ms.
+    static func limit(for step: String) -> Int { step == "loading a page" ? 1000 : 500 }
+
+    /// The stalls over their limits, or "none".
+    static var overLimits: String { lock.lock(); defer { lock.unlock() }; return over.isEmpty ? "none" : over.joined(separator: "; ") }
 
     /// The run's current step, for a stall's report. Cheap: a lock and a string.
     static func note(_ s: String) {
@@ -32,10 +42,11 @@ enum MainThreadWatch {
         lock.lock(); defer { lock.unlock() }
         if ms > worst.ms { worst = (ms, during) }
         all = Array((all + ["\(ms)ms \(during)"]).suffix(20))
+        if ms >= limit(for: during) { over.append("\(ms)ms \(during)") }
     }
 
     /// Forgets every stall counted (for tests).
-    static func reset() { lock.lock(); worst = (0, ""); all = []; step = "idle"; lock.unlock() }
+    static func reset() { lock.lock(); worst = (0, ""); all = []; over = []; step = "idle"; lock.unlock() }
 
     static func startIfAsked() {
         #if DEBUG
@@ -78,11 +89,15 @@ enum MainThreadWatch {
     }
 }
 
-/// The hidden label with the worst stall so far, refreshed every second (only with `-uitest-watch-main`).
+/// The hidden labels with the worst stall so far and those over their limits, refreshed every second (only with `-uitest-watch-main`).
 struct MainStallsLabel: View {
     @State private var text = ""
+    @State private var over = ""
     var body: some View {
-        Text(verbatim: text).font(.system(size: 1)).opacity(0.01).accessibilityIdentifier("main-stalls").accessibilityLabel(text)
-            .task { while !Task.isCancelled { text = MainThreadWatch.report; try? await Task.sleep(nanoseconds: 1_000_000_000) } }
+        ZStack {
+            Text(verbatim: text).font(.system(size: 1)).opacity(0.01).accessibilityIdentifier("main-stalls").accessibilityLabel(text)
+            Text(verbatim: over).font(.system(size: 1)).opacity(0.01).accessibilityIdentifier("main-stalls-over").accessibilityLabel(over)
+        }
+        .task { while !Task.isCancelled { text = MainThreadWatch.report; over = MainThreadWatch.overLimits; try? await Task.sleep(nanoseconds: 1_000_000_000) } }
     }
 }
