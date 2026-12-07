@@ -18,7 +18,12 @@ Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotiona
 What a person sees before reading anything else: an App Store search result, and the top of the product page. Apple searches only the name, the subtitle and
 the keywords (not the description), counts each word once across all three, and handles plurals itself, so the keywords repeat no word of the name or subtitle.
 
-- **Search result:** icon, name, subtitle, rating, then the app preview and the first two screenshots (the first three screenshots without a preview). The preview
+- **Header and Search Results images** (App Store Connect's "Header and Search Results" tab, iOS 27): `header.png`, 3840 x 1646, the sun with the app's screens
+  fanned out on either side; `search.png`, 3840 x 2560, the sun, "Get your data back from 830 data brokers" and "Free. Open source. No account." inside
+  Apple's art safe area, two screens to the right. Made by `swift tools/store_header.swift <folder of c-*.png> <out>`; uploaded through the Asset Library API
+  (`appAssetLibraryImages`, then `appAssetLibraryPlacements` with `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` on the en-US localization).
+  Without them the App Store shows the preview and screenshots in those places.
+- **Search result (without that image):** icon, name, subtitle, rating, then the app preview and the first two screenshots (the first three screenshots without a preview). The preview
   plays without sound, so its first seconds must say what the app does.
 - **Product page header:** icon, name, subtitle, Get, the rating and age rating, then the screenshots. The promotional text is the first lines of the description,
   shown before "more".
