@@ -211,15 +211,29 @@ jobs:
           python3 fixtures/server.py 8765 > fixture-server.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           export TEST_RUNNER_OPTOUT_FIXTURE_CATALOG="$PWD/DerivedData/Build/Products/FixtureCatalog.sqlite" TEST_RUNNER_OPTOUT_FIXTURE_URL="http://127.0.0.1:8765"
+          # The stall test measures GitHub's machine more than the app here: it fails only on a stall of 3 s or more (docs/TESTING.md, "Performance").
+          export TEST_RUNNER_OPTOUT_ON_GITHUB=1
           for _ in $(seq 1 300); do curl -sf http://127.0.0.1:8765/__ready >/dev/null && break; sleep 0.1; done
           curl -sf http://127.0.0.1:8765/__ready >/dev/null || { echo "::error::the fixture server did not start"; cat fixture-server.log; exit 1; }
           set -o pipefail
           # A test that fails is run once more: one that then passes does not hold up the release but is reported as flaky (a warning, by the
           # step after this), so it can still be fixed; one that fails twice fails the shard. GitHub's runner pauses at random and every release
           # met a different one-off failure (2026-12-05 and 06). docs/TESTING.md, "Flaky tests".
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$SIM_UDID" -retry-tests-on-failure -test-iterations 2 \
-            -resultBundlePath "Results-${{ matrix.index }}.xcresult" "${ARGS[@]}" 2>&1 | tee xcodebuild.log \
-            | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|\*\* "
+          # xcodebuild once could not find the booted simulator ("Unable to find a device matching the provided destination specifier", 2026-12-07)
+          # and ran nothing: it is then asked once more, after the simulator says it is booted.
+          for try in 1 2; do
+            rm -rf "Results-${{ matrix.index }}.xcresult"
+            status=0
+            xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$SIM_UDID" -retry-tests-on-failure -test-iterations 2 \
+              -resultBundlePath "Results-${{ matrix.index }}.xcresult" "${ARGS[@]}" 2>&1 | tee xcodebuild.log \
+              | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|\*\* " || status=$?
+            if [ "$try" = 1 ] && grep -q "Unable to find a device matching" xcodebuild.log && ! grep -q "Test Case" xcodebuild.log; then
+              echo "::warning::xcodebuild could not find the simulator; asking again"; xcrun simctl bootstatus "$SIM_UDID" -b; continue
+            fi
+            break
+          done
+          grep -E "^MainStalls: " xcodebuild.log | sed 's/^/::notice title=Main-thread stalls::/' || true
+          [ "$status" = 0 ] || exit "$status"
           # A shard that ran nothing is a broken shard, not a pass.
           if ! grep -qE "Executed [1-9][0-9]* tests" xcodebuild.log; then echo "::error::this shard ran no tests"; exit 1; fi
       - name: 'Show the end of the fixture server''s log when a test failed (its requests and any error it raised)'
