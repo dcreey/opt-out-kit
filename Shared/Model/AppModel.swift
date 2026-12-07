@@ -176,6 +176,10 @@ final class AppModel: ObservableObject {
             // The once-only explainers count as seen too (unless a test asks for them), so a fresh simulator (as in CI) behaves like one that has
             // seen them: on CI the email-links explainer covered the run report and the tests could not reach it.
             for k in ["emaillinks.explained", "followup.explained"] { defaults.set(!args.contains("-uitest-explainers"), forKey: k) }
+            // Auto-send is on, as for a new person, unless a test needs a site left for it to send or skip (`-uitest-auto-send-off`; a `-autosubmit.default`
+            // argument is not read: preferences are rows of the database). On GitHub's slow runner the first site was filled and sent before the test
+            // could open the … menu (2026-12-06).
+            if args.contains("-uitest-auto-send-off") { defaults.set(false, forKey: Self.autoSubmitKey) } else { defaults.removeObject(forKey: Self.autoSubmitKey) }
         }
         let initial = Self.initialLanguage(defaults)
         language = initial; L10n.language = initial; Loc.language = initial

@@ -116,10 +116,18 @@ fix on a phone within minutes, so a TestFlight upload needs only the unit tests:
   commit is already going (any state but finished, "requested" included), passed, or failed only for want of machines (a push to `integration/...` counts;
   with none, it asks again a minute later before starting one, so two runs never compete for the few macOS machines), waits for it, and only then publishes
   the GitHub release (`tools/release_publish.sh`). When the only jobs that did not pass are ones GitHub gave no machine ("not acquired by Runner") or shards
-  that failed only waiting for shard 0's build, it runs those jobs again, up to 3 times; a test that failed is never run again. Pushing the tag is enough:
+  that failed only waiting for shard 0's build, it runs those jobs again, up to 3 times. A test that failed is run once more within its shard, and only a test that fails both times fails the release ("Flaky tests", below). Pushing the tag is enough:
   no `integration/...` push is needed beside it. A release that exists has passed both. It uses only GitHub's own token, for that job alone (write to releases, start a
   workflow and run its jobs again), and no action but the checkout; a release made with that token starts no other workflow, so Integration is not run twice. A release
   published by hand from the Releases page still starts Integration too. A failing integration test is fixed, or the release held, before the build goes to review.
+
+**Flaky tests.** GitHub's macOS runner is a shared virtual machine that pauses at random, and from 2026-12-05 every release met a different one-off UI test
+failure that passed on the Mac and when the job was run again (a tap lost or seconds late, an alert or a sent page in front of the next tap). So each
+Integration shard runs `xcodebuild -retry-tests-on-failure -test-iterations 2`: a test that fails is run once more at once; one that then passes does
+not hold up the release, one that fails twice does. A test that passed only on its second try is flaky: `tools/ci_shards.py --failures-from-log` reports
+it as a warning ("Flaky, passed when run again", with the first try's messages) and in one "Flaky tests" notice, and the shard keeps its results bundle
+(`results-<shard>`, with the recording) as for a failure. Each flaky test is still fixed, in a later build; a release is not held for it. Each try's time
+is not added up: a retried test counts at its last try's time when the shards are balanced (`tools/tests/test_ci.py`).
 
 The gate reads GitHub's public API (no login), which answers 60 requests an hour and refuses the rest; the gate then says so and how to go on. When the
 owner has seen the required runs pass for the commit on GitHub themselves, `--confirmed <commit>` (on `release_gate.py` or `release_testflight.sh`) skips
@@ -337,10 +345,12 @@ room for slower CI machines.
 **UI tests are quick on purpose.** The app turns animations off when launched with a `-uitest` flag (debug builds only). The weekly job's test of a whole automatic
 run over the real catalog (sending faked: `-uitest-fake-submit`, the only fake left) uses `-uitest-sites 40` (`XCUIApplication.fewSites`) outside that job: a representative sample of 40 sites (`SiteSample`: some of every kind of site, the same every time; `SiteSampleTests`) with a known form, so the run finishes in seconds and the test checks the
 finished run and its report. Every other UI test runs against the fixture brokers (below). Long lists build their rows only as they scroll into view, so a test scrolls to what it needs (`scrollUntilExists`); the
-profile editor's own Done is `editor-done` (the keyboard has its own keyboard-down button, `keyboard-hide`, never a Done); the profile gate after the walkthrough is `completeProfileGate`; a toggle is set with `setSwitch` (where its switch sits depends on the phone; it taps once and waits up to 15 s, and taps again only if the switch can be read and still has the old value, since on GitHub's runner a tap can arrive seconds late and a second tap turned it back). Under a
+profile editor is opened with `openProfileEditor` in every test (it taps the profile button again only when the editor has not shown after 10 s: on GitHub a tap just after launch was lost, 2026-12-06), its own Done is `editor-done` (the keyboard has its own keyboard-down button, `keyboard-hide`, never a Done); the profile gate after the walkthrough is `completeProfileGate`; a toggle is set with `setSwitch` (where its switch sits depends on the phone; it taps once and waits up to 15 s, and taps again only if the switch can be read and still has the old value, since on GitHub's runner a tap can arrive seconds late and a second tap turned it back). Under a
 `-uitest` flag a run never asks iOS for the advertising ID: on a fresh simulator (as in CI) the tracking prompt came up at an unpredictable moment and the
 run waited for it for ever. The walkthrough's advertising-ID page has its own test (`testWalkthroughOffersTheAdvertisingIDAndLetsYouPassIt`). `-uitest-reset` also marks the first-visit guide cards and the once-only explainers (email links, follow-ups) as seen unless a test asks for them
-(`-uitest-coach`, `-uitest-explainers`), so a fresh simulator, as in CI, behaves like a used one: on CI the email-links explainer covered the run report.
+(`-uitest-coach`, `-uitest-explainers`), so a fresh simulator, as in CI, behaves like a used one: on CI the email-links explainer covered the run report. It also puts
+auto-send back on, as for a new person; a test that sends or skips a site itself starts with `-uitest-auto-send-off` (on GitHub the first site of `testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite` was sent, and "Is it completely done?" covered the … menu, before the test opened it). Preferences are rows of the database, so a `-autosubmit.default` argument is not read. It also puts
+auto-send back on, as for a new person; a test that sends or skips a site itself starts with `-uitest-auto-send-off` (on GitHub the first site of `testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite` was sent, and "Is it completely done?" covered the … menu, before the test opened it). Preferences are rows of the database, so a `-autosubmit.default` argument is not read.
 A UI test that only needs a complete profile starts with `-uitest-seed-profile` instead of typing one (typing is tested in `ProfileEditorUITests`).
 A test that relaunches the app to check what was kept opens it again with `-uitest-relaunch` (it keeps the data): a launch with no `-uitest` flag behaves like
 a real one, so it resumed the first-run setup over the half-typed profile and started the automatic run, and on CI the profile editor never showed.

@@ -111,7 +111,8 @@ final class FixtureJourneyUITests: UITestCase {
     /// As a user I want Solve and send, started from today's list, to stay open when I skip a site: the skip takes the site out of the list and the next site
     /// takes its place under the open flow (2026-12-01: "it took me out of it to the details of the following site").
     func testSkippingASiteInTodaysSolveAndSendKeepsItOpenOnTheNextSite() {
-        let app = openTodaysList()
+        // Auto-send off: otherwise the first site can be filled and sent, and "Is it completely done?" cover the menu, before the test opens it (GitHub, 2026-12-06).
+        let app = openTodaysList(["-uitest-auto-send-off"])
         let start = app.buttons["verify-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         start.tap()
@@ -202,9 +203,9 @@ final class FixtureJourneyUITests: UITestCase {
     }
 
     /// The Queue tab's "Tap to verify" list of today's batch, for the seeded profile.
-    private func openTodaysList() -> XCUIApplication {
+    private func openTodaysList(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + server.launchArguments + extra
         app.launch()
         if app.buttons["summary-continue"].waitForExistence(timeout: 3) { app.buttons["summary-continue"].tap() }
         let kind = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kind-'")).firstMatch
@@ -415,7 +416,7 @@ final class FixtureJourneyUITests: UITestCase {
     func testASearchIRunMyselfBehindACheckThatFindsNoRecordOfMeIsMarkedNotListed() {
         let app = XCUIApplication()
         // Auto-send off: the press is mine, as it is on these sites, whose check makes the button the person's to press.
-        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile", "-autosubmit.default", "NO"] + server.launchArguments + ["-semi-domains", "nodatacheck-1.fixture.test"]
+        app.launchArguments = ["-uitest-reset", "-uitest-seed-profile", "-uitest-auto-send-off"] + server.launchArguments + ["-semi-domains", "nodatacheck-1.fixture.test"]
         app.launch()
         XCTAssertTrue(app.staticTexts["assisted-site"].waitForExistence(timeout: 30), "the Solve-and-send screen opened")
         let verify = app.webViews.buttons["Verify you are human"]

@@ -116,7 +116,7 @@ final class AutoProtectionUITests: UITestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-require-birthdate"]
         app.launch()
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         let year = app.descendants(matching: .any)["birth-year"]
         XCTAssertTrue(app.scrollUntilExists(year), "the profile asks for a birthdate")
         XCTAssertFalse(app.descendants(matching: .any)["birth-month"].isEnabled, "month waits for the year")

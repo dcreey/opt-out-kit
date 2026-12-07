@@ -18,7 +18,7 @@ final class DryRunUITests: UITestCase {
         app.launch()
 
         // 1. Fill in the profile through the real editor.
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         let parts = name.split(separator: " ").map(String.init)
         app.fillRequiredProfile(first: parts.first ?? name, last: parts.dropFirst().last ?? "Example", street: street.isEmpty ? "1 Main St" : street, city: city, state: state)
         attach(app, "1-profile")

@@ -82,25 +82,39 @@ def split(weights, shards, reserve=None):
 
 
 def timings_from_log(text):
-    out = {}
+    """Each test's seconds and each class's sum. A test retried after a failure (`-retry-tests-on-failure`) counts once, at its last try's time."""
+    last = {}
     for target, cls, test, secs in CASE.findall(text):
-        out[f"{target}/{cls}/{test}" if target in BY_TEST else f"{target}/{cls}"] = out.get(f"{target}/{cls}/{test}" if target in BY_TEST else f"{target}/{cls}", 0.0) + float(secs)
-        if target not in BY_TEST: out[f"{target}/{cls}/{test}"] = out.get(f"{target}/{cls}/{test}", 0.0) + float(secs)          # each test too, for a split class
+        last[(target, cls, test)] = float(secs)
+    out = {}
+    for (target, cls, test), secs in last.items():
+        key = f"{target}/{cls}/{test}" if target in BY_TEST else f"{target}/{cls}"
+        out[key] = out.get(key, 0.0) + secs
+        if target not in BY_TEST: out[f"{target}/{cls}/{test}"] = out.get(f"{target}/{cls}/{test}", 0.0) + secs          # each test too, for a split class
     return {k: round(v, 1) for k, v in out.items()}          # rounded once, at the end
 
 
 FAIL = re.compile(r"(?:([\w./-]+\.swift):(\d+): )?error: -\[(\w+)\.(\w+) (\w+)\] : (.*)")
 
 
+RESULT = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed)")
+
+
 def failures_from_log(text):
     """Each failed test's assertion messages, as GitHub annotation commands. GitHub shows only 10 errors per step, so all of them also go in one
-    notice; both can be read from a public run without logging in (`--fetch-run` style)."""
+    notice; both can be read from a public run without logging in (`--fetch-run` style). A test that failed and then passed when it was run again
+    (`-retry-tests-on-failure`) is flaky: a warning, which does not fail the run, with the first try's messages, so it can still be fixed."""
     seen = {}
     for path, line, target, cls, test, msg in FAIL.findall(text):
         where = f"{os.path.basename(path)}:{line}: " if path else ""          # which assertion, so a failure can be found without the log
         seen.setdefault(f"{target}/{cls}/{test}", []).append(where + msg.strip()[:800])
-    lines = [f"::error title={k}::{' | '.join(v)}" for k, v in seen.items()]
-    if seen: lines.append("::notice title=Failed tests::" + " || ".join(f"{k}: {' | '.join(v)}" for k, v in seen.items())[:60000])
+    last = {f"{t}/{c}/{n}": r for t, c, n, r in RESULT.findall(text)}
+    failed = {k: v for k, v in seen.items() if last.get(k) != "passed"}
+    flaky = {k: v for k, v in seen.items() if last.get(k) == "passed"}
+    lines = [f"::error title={k}::{' | '.join(v)}" for k, v in failed.items()]
+    lines += [f"::warning title=Flaky, passed when run again: {k}::{' | '.join(v)}" for k, v in flaky.items()]
+    if failed: lines.append("::notice title=Failed tests::" + " || ".join(f"{k}: {' | '.join(v)}" for k, v in failed.items())[:60000])
+    if flaky: lines.append("::notice title=Flaky tests::" + " || ".join(f"{k}: {' | '.join(v)}" for k, v in flaky.items())[:60000])
     return lines
 
 

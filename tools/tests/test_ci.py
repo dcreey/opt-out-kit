@@ -87,6 +87,23 @@ class Failures(unittest.TestCase):
         self.assertTrue(lines[-1].startswith("::notice title=Failed tests::"))
         self.assertEqual(S.failures_from_log("Test Case '-[A.B testC]' passed (1.0 seconds)."), [])
 
+    def test_a_test_that_passes_when_run_again_is_a_flaky_warning_not_a_failure(self):
+        log = ("/x/A.swift:12: error: -[OptOutKitUITests.DryRunUITests testRun] : XCTAssertTrue failed - the report shows\n"
+               "Test Case '-[OptOutKitUITests.DryRunUITests testRun]' failed (3.0 seconds).\n"
+               "Test Case '-[OptOutKitUITests.DryRunUITests testRun]' passed (2.0 seconds).\n")
+        lines = S.failures_from_log(log)
+        self.assertFalse(any(x.startswith("::error") for x in lines), "it does not fail the run")
+        self.assertEqual(lines[0], "::warning title=Flaky, passed when run again: OptOutKitUITests/DryRunUITests/testRun::A.swift:12: XCTAssertTrue failed - the report shows")
+        self.assertTrue(lines[-1].startswith("::notice title=Flaky tests::"))
+        self.assertEqual(S.timings_from_log(log), {"OptOutKitUITests/DryRunUITests/testRun": 2.0}, "its time is the last try's")
+
+    def test_a_test_that_fails_both_times_is_a_failure(self):
+        log = ("/x/A.swift:12: error: -[OptOutKitUITests.DryRunUITests testRun] : first\n"
+               "Test Case '-[OptOutKitUITests.DryRunUITests testRun]' failed (3.0 seconds).\n"
+               "/x/A.swift:12: error: -[OptOutKitUITests.DryRunUITests testRun] : second\n"
+               "Test Case '-[OptOutKitUITests.DryRunUITests testRun]' failed (3.0 seconds).\n")
+        self.assertEqual(S.failures_from_log(log)[0], "::error title=OptOutKitUITests/DryRunUITests/testRun::A.swift:12: first | A.swift:12: second")
+
 
 class BuildSummary(unittest.TestCase):
     def test_the_slowest_steps_and_the_files_compiled_are_reported(self):

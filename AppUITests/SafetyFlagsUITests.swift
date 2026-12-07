@@ -32,7 +32,7 @@ final class SafetyFlagsUITests: UITestCase {
 
     func testBothFlagsAreOffByDefaultAndTheEditorSaysWhy() {
         let app = launch()
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         let minor = app.switches["flag-minor"], figure = app.switches["flag-public-figure"]
         XCTAssertTrue(app.scrollUntilExists(minor), "the safety flags are in the editor")
         reveal(app, minor)
@@ -45,7 +45,7 @@ final class SafetyFlagsUITests: UITestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-seed-profile"] + brokers.launchArguments          // a complete profile: only the flag changes
         app.launch()
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         let figure = app.switches["flag-public-figure"]
         XCTAssertTrue(app.scrollUntilExists(figure), "the safety flags are in the editor")
         flip(app, figure)

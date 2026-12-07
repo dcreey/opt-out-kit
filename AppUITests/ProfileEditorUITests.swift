@@ -13,7 +13,7 @@ final class ProfileEditorUITests: UITestCase {
 
     func testProfileButtonOpensEditorWithPrivacyNote() {
         let app = launch(reset: true)
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         XCTAssertTrue(app.staticTexts["privacy-note"].waitForExistence(timeout: 5)
                       || app.otherElements["privacy-note"].waitForExistence(timeout: 1))
         XCTAssertTrue(app.textFields["current-city"].waitForExistence(timeout: 3), "the current address is its own required field")
@@ -32,7 +32,7 @@ final class ProfileEditorUITests: UITestCase {
 
     func testALegalNameAndCurrentAddressAreRequiredBeforeTheEditorCanClose() {
         let app = launch(reset: true)
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         // The top of the editor first: scrolling down to the note takes these off the screen (and out of the list).
         XCTAssertTrue(app.textFields["legal-middle"].waitForExistence(timeout: 5), "a middle name can be given")
         XCTAssertFalse(app.pickers.firstMatch.exists, "the legal name and current address have no type to choose")
@@ -51,7 +51,7 @@ final class ProfileEditorUITests: UITestCase {
     /// Real Keychain + encrypted file: a profile typed in one launch is still there in the next.
     func testProfileSurvivesRelaunch() {
         let app = launch(reset: true)
-        app.buttons["profile-button"].tap()
+        app.openProfileEditor()
         let name = app.textFields["legal-first"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -62,7 +62,7 @@ final class ProfileEditorUITests: UITestCase {
 
         let again = launch(reset: false)
         XCTAssertTrue(again.buttons["profile-button"].waitForExistence(timeout: 15), "the app opened")
-        again.buttons["profile-button"].tap()
+        again.openProfileEditor()
         let restored = again.textFields["legal-first"]
         XCTAssertTrue(restored.waitForExistence(timeout: 10), "the profile editor opened")
         XCTAssertEqual(restored.value as? String, "Pat")

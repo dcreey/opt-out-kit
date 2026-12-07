@@ -214,7 +214,10 @@ jobs:
           for _ in $(seq 1 300); do curl -sf http://127.0.0.1:8765/__ready >/dev/null && break; sleep 0.1; done
           curl -sf http://127.0.0.1:8765/__ready >/dev/null || { echo "::error::the fixture server did not start"; cat fixture-server.log; exit 1; }
           set -o pipefail
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$SIM_UDID" \
+          # A test that fails is run once more: one that then passes does not hold up the release but is reported as flaky (a warning, by the
+          # step after this), so it can still be fixed; one that fails twice fails the shard. GitHub's runner pauses at random and every release
+          # met a different one-off failure (2026-12-05 and 06). docs/TESTING.md, "Flaky tests".
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$SIM_UDID" -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath "Results-${{ matrix.index }}.xcresult" "${ARGS[@]}" 2>&1 | tee xcodebuild.log \
             | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|\*\* "
           # A shard that ran nothing is a broken shard, not a pass.
@@ -224,14 +227,16 @@ jobs:
         run: |
           [ -f fixture-server.log ] || exit 0
           tail -n 200 fixture-server.log
-      - name: 'Report each test''s time (read back by `tools/ci_shards.py --fetch-run` to balance the next split) and each failure'
+      - name: 'Report each test''s time (read back by `tools/ci_shards.py --fetch-run` to balance the next split), each failure and each flaky test'
         if: 'always()'
         run: |
           [ -f xcodebuild.log ] || exit 0
           echo "::notice title=Shard timings::$(python3 tools/ci_shards.py --timings-from-log xcodebuild.log)"
-          python3 tools/ci_shards.py --failures-from-log xcodebuild.log
+          python3 tools/ci_shards.py --failures-from-log xcodebuild.log | tee failures.txt
+          if grep -q '^::warning title=Flaky' failures.txt; then touch flaky; fi
+      # Kept when a test failed, even if it passed when run again, so a flaky test's recording can be read.
       - uses: 'actions/upload-artifact@v4'
-        if: 'failure()'
+        if: 'failure() || hashFiles(''flaky'') != '''''
         with:
           name: 'results-${{ matrix.index }}'
           path: 'Results-${{ matrix.index }}.xcresult'
