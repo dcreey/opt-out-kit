@@ -22,10 +22,12 @@ given the ID. So Exnay can pass the ID to those forms. This page says exactly wh
 ## What it means for privacy
 
 - The ID is a device identifier. Giving it to a broker is the point of the opt-out, but it does leave the phone, so the app's privacy labels declare **Device ID**
-  (purpose: app functionality) rather than "Data Not Collected". The wording everywhere else says "no server, no account, no tracking by us", not "nothing ever
+  (purpose: app functionality; not linked to the person; **used for tracking**) rather than "Data Not Collected". The wording everywhere else says "no server, no account, no tracking by us", not "nothing ever
   leaves your phone".
 - Apple's definition of "tracking" includes sharing device data with data brokers. The purpose here is the reverse (removal), but the prompt is Apple's tracking
-  prompt, and the app and its listing say so openly.
+  prompt, and an app whose binary has `NSUserTrackingUsageDescription` must mark at least one data type as used for tracking (App Store Connect refuses the
+  privacy details otherwise). So the product page shows Device ID under "Data Used to Track You". The App Store description has a section, "Why Apple says this
+  app tracks you" (`store/metadata.md`), that explains the prompt and the label; the listing says "no ads", not "no tracking".
 - Refusing costs little: those brokers' forms are filled without the ID and may not be able to remove the phone's profile. Everything else works.
 - Apple's developer terms limit the ID to advertising purposes. Removing a phone from an advertising profile is such a purpose; the App Review notes explain it.
 

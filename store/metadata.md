@@ -13,7 +13,7 @@ Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotiona
 - **Age rating:** 4+ answered honestly (no objectionable content of its own; it opens broker websites the person chooses, in the app's built-in web view)
 
 **Promotional text**
-Free, open source, and private: no account, no server, no tracking. Pick a kind of data broker each day and the app fills in the opt-out for you.
+Free, open source, and private: no account, no server, no ads. Pick a kind of data broker each day and the app fills in the opt-out for you.
 
 **Keywords**
 privacy,data broker,opt out,people search,delete my data,CCPA,GDPR,remove my info,personal data
@@ -37,14 +37,20 @@ KNOW YOUR RIGHTS
 Each request cites the privacy law that applies to you (CCPA, GDPR, UK GDPR, PIPEDA and more), and each kind of broker has a plain-language briefing, so you learn what the data is used for and what you are entitled to ask for.
 
 PRIVATE BY DESIGN
-• No Exnay server, no account, no analytics, no tracking.
+• No Exnay server, no account, no analytics, no ads.
 • Everything you enter is stored encrypted on your phone.
 • Your details go only to the broker you are opting out of.
 • Always free. No ads, no subscription.
 • Open source: github.com/dcreey/opt-out-kit
 
-YOUR PHONE'S ADVERTISING ID
-Some brokers keep an advertising profile of your phone and remove it only when given your advertising ID. If a broker's form asks for it, Exnay asks for your permission using Apple's "Allow tracking" prompt, and only then puts the ID into that one form. It is used only to remove your phone from that broker's profile. Exnay does not store it, never sends it to us (there is no "us" to send it to), and never uses it to track you or show you ads. If you say no, the form is filled without it. Because the ID does go to that broker, the App Privacy details list it as a Device ID. The details, and the code that handles it, are public: github.com/dcreey/opt-out-kit/blob/main/docs/ADVERTISING-ID.md and the privacy policy at github.com/dcreey/opt-out-kit/blob/main/PRIVACY.md
+WHY APPLE SAYS THIS APP TRACKS YOU
+Your phone has an advertising ID: a number that apps and ad companies use to recognize it. Some data brokers keep a profile of your phone under that number, and they will delete it only if you give them the number.
+
+Apple lets an app read the advertising ID only after asking you with its "Allow tracking" prompt, whatever the app wants it for. So when a broker's opt-out form asks for the ID, and only then, Exnay shows that prompt. If you agree, the ID goes into that one form, so the broker can find your phone's profile and delete it. If you say no, the form is filled without it and everything else works.
+
+For the same reason, this app's App Privacy details list a Device ID under "Data Used to Track You". Apple counts giving a device ID to a data broker as tracking, even when the point is to make the broker delete what it holds. That is the only "tracking" here: Exnay does not store the ID, never sends it to us (there is no "us" to send it to), and never uses it to follow you across apps or show you ads.
+
+The details, and the code that handles it, are public: github.com/dcreey/opt-out-kit/blob/main/docs/ADVERTISING-ID.md and the privacy policy at github.com/dcreey/opt-out-kit/blob/main/PRIVACY.md
 
 IN YOUR LANGUAGE
 English, French, Spanish and German.

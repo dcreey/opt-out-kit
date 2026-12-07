@@ -2,7 +2,7 @@
 
 Last updated 2026-11-17.
 
-**Exnay does not collect your information. There is no Exnay server, no account, no analytics and no tracking.**
+**Exnay does not collect your information. There is no Exnay server, no account, no analytics, and no tracking by us** (the one thing Apple labels tracking is below, under "Advertising ID").
 
 ## What the app holds
 
@@ -20,7 +20,9 @@ Each broker's own privacy policy governs what it does with a request.
 Some brokers opt a phone out by its advertising ID. If a form asks for it, Exnay asks iOS for your permission (the system "Allow tracking" prompt) and, if you
 agree, gives the ID to that broker's form so it can remove your phone. Exnay does not store it, never sends it to us, and does not use it to track you. If you
 refuse, those forms are filled without it. Because the ID does leave your phone for that broker, the App Store privacy details list it as a Device ID used for
-app functionality. Full details, with the code that handles it: [docs/ADVERTISING-ID.md](docs/ADVERTISING-ID.md).
+app functionality, not linked to you, and under "Data Used to Track You": Apple counts giving a device ID to a data broker as tracking, even when the point is to
+have the broker delete what it holds, and an app that shows the "Allow tracking" prompt must say which data it tracks with. That is the only tracking Apple's
+label refers to. Full details, with the code that handles it: [docs/ADVERTISING-ID.md](docs/ADVERTISING-ID.md).
 
 ## What the app does not do
 
