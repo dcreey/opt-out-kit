@@ -3,7 +3,7 @@
 Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotional text 170, keywords 100, description 4000.
 
 - **Name:** Exnay: Opt Out Kit
-- **Subtitle:** Opt out of data brokers
+- **Subtitle:** Free data broker removal
 - **Category:** Utilities (secondary: Productivity)
 - **Price:** Free. No in-app purchases.
 - **Support URL:** https://github.com/dcreey/opt-out-kit/issues
@@ -12,11 +12,25 @@ Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotiona
 - **Copyright:** 2026 Dylan Yurgionas
 - **Age rating:** 4+ answered honestly (no objectionable content of its own; it opens broker websites the person chooses, in the app's built-in web view)
 
+## Header and search results
+
+What a person sees before reading anything else: an App Store search result, and the top of the product page. Apple searches only the name, the subtitle and
+the keywords (not the description), counts each word once across all three, and handles plurals itself, so the keywords repeat no word of the name or subtitle.
+
+- **Search result:** icon, name, subtitle, rating, then the app preview and the first two screenshots (the first three screenshots without a preview). The preview
+  plays without sound, so its first seconds must say what the app does.
+- **Product page header:** icon, name, subtitle, Get, the rating and age rating, then the screenshots. The promotional text is the first lines of the description,
+  shown before "more".
+- **Name:** Exnay: Opt Out Kit
+- **Subtitle:** Free data broker removal (was "Opt out of data brokers", which repeated "opt out" from the name and left out "free" and "removal").
+- **Keywords:** see below (97 of 100); none repeats a word of the name or subtitle.
+- **First screenshots:** 1 and 2 of the captioned set below ("Get your data back from 830 data brokers", "It sends the opt-outs for you").
+
 **Promotional text**
 Free, open source, and private: no account, no server, no ads. Pick a kind of data broker each day and the app fills in the opt-out for you.
 
 **Keywords**
-privacy,data broker,opt out,people search,delete my data,CCPA,GDPR,remove my info,personal data
+privacy,people search,delete me,remove,personal info,CCPA,GDPR,identity,address,phone number,spam
 
 **Description**
 Hundreds of companies collect and sell your name, address, phone number and more. Exnay helps you take your information back, a little each day.
@@ -69,8 +83,22 @@ Made from the app itself, on a 6.9-inch iPhone simulator, by `tools/store_media.
 gives it a folder). Every screen is a debug build's demo: a made-up profile (Pat Example), the real catalog, sending faked, so no broker is contacted. The script sets
 the status bar to 9:41 and full, light mode.
 
-- Screenshots, 1320 x 2868, in this order: 1 the first screen (step 1 automatic, step 2 semi-automatic), 2 home after the automatic run, 3 the automatic opt-out
-  page with its counts, 4 today's batch ("Tap to verify": only a person ticks a human check), 5 the Sites list, 6 Email links waiting on an email.
+- Screenshots, 1320 x 2868: each of the app's screens on a black page under a gold headline and a white line that say what it does (`tools/store_frames.swift`,
+  from the table below), so a person who reads only the screenshots knows what the app does. A search result shows the preview and the first two, so those say
+  the most.
+
+**Screenshot captions**
+
+| 1 | `c-first` | Get your data back from 830 data brokers | They sell your address, phone number and relatives to anyone who asks. Exnay asks each one to delete you. |
+| 2 | `c-run-report` | It sends the opt-outs for you | The first run fills in and sends every form it can, while you do something else. |
+| 3 | `c-batch` | You only do what needs a person | Exnay fills in each form. You tick "I am human" and send: one tap per site. |
+| 4 | `c-summary` | See what you have taken back | Every request sent, by kind of broker, and what it stops them doing. |
+| 5 | `c-activity` | Protection that keeps going | It sends again every 3 months and re-tests every site every 6. Free, for good. |
+| 6 | `c-email-links` | Confirmation emails, handled | Share a broker's link from your mail app. Exnay opens it and fills in the form. |
+| 7 | `c-sites` | Every broker in one place | Search any site and see when it was sent and what is left. |
+| 8 | `c-home` | Private by design | No account, no server, no ads. Your details stay encrypted on your phone and go only to the broker. |
+| 9 | `c-open-source` | Open source, fully auditable | The app, every broker's opt-out and the tests are public at github.com/dcreey/opt-out-kit. MIT licence. |
+
 - App preview, `preview.mp4`: Run now with its counts climbing, the run's report, home, today's batch and the Sites list. 886 x 1920, 30 fps, H.264 High 4.0,
   a silent stereo AAC track (256 kbps, 44.1 kHz), played faster if needed to stay within 15 to 30 seconds.
 

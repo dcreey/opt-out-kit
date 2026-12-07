@@ -1,7 +1,7 @@
 #!/bin/bash
 # The App Store screenshots and app preview, made from the app (store/metadata.md, "Screenshots and app preview").
 #   tools/store_media.sh <simulator udid> <output folder> [--preview-only]
-# The simulator should be a 6.9-inch iPhone (1320 x 2868). Writes the candidate screenshots (c-*.png), the picked ones (1-*.png to 6-*.png) and preview.mp4
+# The simulator should be a 6.9-inch iPhone (1320 x 2868). Writes the candidate screenshots (c-*.png), the captioned ones (1-*.png to 8-*.png) and preview.mp4
 # (886 x 1920, 30 fps, H.264, a silent stereo AAC track, 15 to 30 seconds). Every run is the debug demo with sending faked: no broker is contacted.
 set -euo pipefail
 udid="$1"; out="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
@@ -16,8 +16,8 @@ run() { TEST_RUNNER_STORE_MEDIA_DIR="$out" xcodebuild test -project OptOutKit.xc
 if [ "${3:-}" != "--preview-only" ]; then
   run testStoreFirstScreen
   run testStoreScreenshots
-  i=1
-  for name in first home activity batch sites email-links; do cp "$out/c-$name.png" "$out/$i-$name.png"; i=$((i + 1)); done
+  # The picked screens, each under its caption (store/metadata.md, "Screenshot captions").
+  swift tools/store_frames.swift "$out" "$out"
 fi
 
 # The preview: the test waits on the automatic opt-out page (preview-ready) until the recording has started (preview-go), and the recording stops when the

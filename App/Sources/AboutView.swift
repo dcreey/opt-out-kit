@@ -28,11 +28,11 @@ struct AboutView: View {
                 } header: { Text("Email") } footer: { Text("Opt-out emails we prepare open in this app, ready for you to read and send.") }
                 AdvertisingIDSection()
                 Section("How it works") {
-                    Text("Pick a site, follow its step cards in your own browser, and mark each step done. You do any CAPTCHA, phone or ID step yourself. The app never submits anything for you.")
+                    Text("Exnay opens each broker's own opt-out page and fills in your details. It sends a form only where you let it, and never ticks a human check: those, and any phone or ID step, are yours.")
                     Text("Brokers re-list people, so check back on opted-out sites.")
                 }
                 Section("Privacy") {
-                    Text("Your information never leaves this phone, except to the sites you opt out of. There is no Exnay server, no account, no analytics and no tracking.")
+                    Text("Your information never leaves this phone, except to the sites you opt out of. There is no Exnay server, no account, no analytics and no ads.")
                     Text("What you enter is stored encrypted on this phone. If you lose your phone without a backup, it is gone. A normal iPhone backup carries it.")
                 }
                 Section { NavigationLink { GPCSetupView() } label: { Label(model.gpcSetupDone ? "Global Privacy Control: done" : "Set up Global Privacy Control", systemImage: model.gpcSetupDone ? "checkmark.circle.fill" : "hand.raised.square") }
@@ -58,10 +58,10 @@ struct AboutView: View {
                 if let lib = model.termsLibrary {
                     termsSection(lib)
                 }
-                Section("Open source") {
-                    Text("Anyone can audit exactly what this app does.")
-                    Link("View the code on GitHub", destination: AppInfo.repoURL)
-                    Text("The repository is private until the pre-release checks finish.").font(.footnote).foregroundStyle(.secondary)
+                Section("Open source and auditable") {
+                    Text("Every line of this app is public, so anyone can check exactly what it does with your details.")
+                    Link("github.com/dcreey/opt-out-kit", destination: AppInfo.repoURL).accessibilityIdentifier("about-repo")
+                    Text("The repository holds the app, a file for every broker with how its opt-out works, the scripts that fill in each form, and the tests that check them. MIT licence: free to read, copy and change.")
                     Link("ZIP code places: GeoNames data, CC BY 4.0", destination: URL(string: "https://www.geonames.org")!)
                 }
                 // The California DROP link only matters to someone who chose California.

@@ -113,9 +113,13 @@ The last tab is **Settings** (it was called About): the mail app, advertising ID
 ## Privacy promise (shown at first launch, and in Settings)
 
 > **Your information never leaves this phone, except to the sites you opt out of.**
-> There is no Opt-Out Kit server, no account, no analytics and no tracking. What you enter is stored encrypted on
+> There is no Exnay server, no account, no analytics and no ads. What you enter is stored encrypted on
 > this device. The app only talks to the data-broker websites themselves, to remove you from them.
-> The app is open source, so anyone can check this. Read the code at **[repo link, to be added when public]**.
+
+Settings ends with **Open source and auditable**: every line of the app is public, the link github.com/dcreey/opt-out-kit, and what the repository
+holds (the app, a file for every broker with how its opt-out works, the scripts that fill in each form, the tests that check them; MIT licence). Its
+"How it works" says the app fills each broker's own page, sends only where the person lets it and never ticks a human check. The listing and the app say
+"no ads", not "no tracking": Apple labels the advertising ID given to a broker as tracking ([ADVERTISING-ID.md](ADVERTISING-ID.md)).
 
 Make it true in the build, not only in the copy: no analytics SDKs, no network calls except broker pages and the
 optional registry fetch (off by default), a CI check that fails if a networking library or tracker is added, and a

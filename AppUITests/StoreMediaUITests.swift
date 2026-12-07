@@ -44,6 +44,9 @@ final class StoreMediaUITests: UITestCase {
             snap("c-batch", into: dir)
             app.navigationBars.buttons.firstMatch.tap()
         }
+        // Coming back shows what was sent so far ("Welcome back"); it covers the tabs until closed.
+        let summary = app.buttons["summary-continue"]
+        if summary.waitForExistence(timeout: 3) { snap("c-summary", into: dir); summary.tap() }
         let choose = app.buttons["goal-choose"]
         if app.scrollUntilExists(choose, maxSwipes: 3) {
             choose.tap()
@@ -73,6 +76,14 @@ final class StoreMediaUITests: UITestCase {
             snap("c-activity", into: dir)
             let sent = app.buttons["activity-count-sent"]
             if sent.exists { sent.tap(); snap("c-activity-sent", into: dir) }
+            app.tab("Settings", 3).tap()
+            app.tab("Settings", 3).tap()            // a second tap goes back to the top of the tab
+        }
+        // Open source and auditable: the repository and what it holds.
+        let repo = app.descendants(matching: .any)["about-repo"]
+        if app.scrollUntilExists(repo, maxSwipes: 30) {
+            for _ in 0..<2 where repo.frame.midY > app.frame.height * 0.45 { app.swipeUp(velocity: .slow) }
+            snap("c-open-source", into: dir)
         }
     }
 

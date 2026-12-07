@@ -4095,29 +4095,6 @@
     }
    }
   },
-  "Anyone can audit exactly what this app does.": {
-   "extractionState": "manual",
-   "localizations": {
-    "fr": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "N'importe qui peut vérifier précisément ce que fait cette appli."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Cualquiera puede auditar exactamente lo que hace esta app."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Jeder kann genau prüfen, was diese App tut."
-     }
-    }
-   }
-  },
   "Anyone can use it for free, and the worst case is physical: a stalker or abuser finding where you live. Removing yourself here does the most for your safety.": {
    "extractionState": "manual",
    "localizations": {
@@ -8741,6 +8718,29 @@
     }
    }
   },
+  "Every line of this app is public, so anyone can check exactly what it does with your details.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Chaque ligne de cette app est publique : tout le monde peut vérifier exactement ce qu'elle fait de vos informations."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Cada línea de esta app es pública, así que cualquiera puede comprobar exactamente qué hace con tus datos."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Jede Zeile dieser App ist öffentlich, also kann jeder genau prüfen, was sie mit deinen Angaben macht."
+     }
+    }
+   }
+  },
   "Every month it fills in and sends opt-out forms by itself": {
    "extractionState": "manual",
    "localizations": {
@@ -8990,6 +8990,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "Exnay ist mit keinem Datenbroker verbunden und keine Rechtsberatung. Broker-Seiten ändern sich oft, daher kann ein Schritt veraltet sein."
+     }
+    }
+   }
+  },
+  "Exnay opens each broker's own opt-out page and fills in your details. It sends a form only where you let it, and never ticks a human check: those, and any phone or ID step, are yours.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Exnay ouvre la page de désinscription de chaque courtier et remplit vos informations. Il n'envoie un formulaire que si vous l'y autorisez et ne coche jamais une vérification humaine : celles-ci, comme toute étape de téléphone ou de pièce d'identité, restent à vous."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Exnay abre la página de exclusión de cada corredor y rellena tus datos. Solo envía un formulario cuando tú lo permites y nunca marca una verificación humana: esas, y cualquier paso de teléfono o identificación, te corresponden a ti."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Exnay öffnet die Abmeldeseite jedes Datenhändlers und trägt deine Angaben ein. Ein Formular sendet es nur, wo du es erlaubst, und es hakt nie eine Prüfung ab, ob du ein Mensch bist: diese und jeder Schritt mit Telefon oder Ausweis bleiben bei dir."
      }
     }
    }
@@ -17297,25 +17320,25 @@
     }
    }
   },
-  "Open source": {
+  "Open source and auditable": {
    "extractionState": "manual",
    "localizations": {
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Code source ouvert"
+      "value": "Open source et vérifiable"
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Código abierto"
+      "value": "Código abierto y auditable"
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Open Source"
+      "value": "Open Source und überprüfbar"
      }
     }
    }
@@ -18742,29 +18765,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "Wählen Sie eine Website aus Ihrer Warteschlange"
-     }
-    }
-   }
-  },
-  "Pick a site, follow its step cards in your own browser, and mark each step done. You do any CAPTCHA, phone or ID step yourself. The app never submits anything for you.": {
-   "extractionState": "manual",
-   "localizations": {
-    "fr": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Choisissez un site, suivez ses cartes d'étapes dans votre propre navigateur et marquez chaque étape comme faite. Vous faites vous-même tout CAPTCHA, code téléphonique ou étape d'identité. L'appli n'envoie jamais rien à votre place."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Elige un sitio, sigue sus tarjetas de pasos en tu propio navegador y marca cada paso como hecho. Tú haces cualquier CAPTCHA, código telefónico o paso de identidad. La app nunca envía nada por ti."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Wählen Sie eine Website, folgen Sie ihren Schrittkarten in Ihrem eigenen Browser und markieren Sie jeden Schritt als erledigt. CAPTCHA, Telefoncode und Ausweisschritte erledigen Sie selbst. Die App sendet nie etwas für Sie ab."
      }
     }
    }
@@ -25071,25 +25071,25 @@
     }
    }
   },
-  "The repository is private until the pre-release checks finish.": {
+  "The repository holds the app, a file for every broker with how its opt-out works, the scripts that fill in each form, and the tests that check them. MIT licence: free to read, copy and change.": {
    "extractionState": "manual",
    "localizations": {
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Le dépôt reste privé jusqu'à la fin des vérifications avant publication."
+      "value": "Le dépôt contient l'app, un fichier par courtier décrivant sa désinscription, les scripts qui remplissent chaque formulaire et les tests qui les vérifient. Licence MIT : libre à lire, copier et modifier."
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "El repositorio es privado hasta que terminen las comprobaciones previas al lanzamiento."
+      "value": "El repositorio contiene la app, un archivo por cada corredor con cómo funciona su exclusión, los scripts que rellenan cada formulario y las pruebas que los comprueban. Licencia MIT: libre para leer, copiar y modificar."
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Das Repository bleibt privat, bis die Prüfungen vor der Veröffentlichung abgeschlossen sind."
+      "value": "Das Repository enthält die App, eine Datei für jeden Datenhändler mit dem Ablauf seiner Abmeldung, die Skripte, die jedes Formular ausfüllen, und die Tests, die sie prüfen. MIT-Lizenz: frei zu lesen, zu kopieren und zu ändern."
      }
     }
    }
@@ -28034,29 +28034,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "Vermont"
-     }
-    }
-   }
-  },
-  "View the code on GitHub": {
-   "extractionState": "manual",
-   "localizations": {
-    "fr": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Voir le code sur GitHub"
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Ver el código en GitHub"
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Code auf GitHub ansehen"
      }
     }
    }
@@ -31971,25 +31948,25 @@
     }
    }
   },
-  "Your information never leaves this phone, except to the sites you opt out of. There is no Exnay server, no account, no analytics and no tracking.": {
+  "Your information never leaves this phone, except to the sites you opt out of. There is no Exnay server, no account, no analytics and no ads.": {
    "extractionState": "manual",
    "localizations": {
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Vos informations ne quittent jamais ce téléphone, sauf vers les sites dont vous vous retirez. Il n'y a ni serveur Exnay, ni compte, ni analyse, ni suivi."
+      "value": "Vos informations ne quittent jamais ce téléphone, sauf vers les sites dont vous vous désinscrivez. Il n'y a pas de serveur Exnay, pas de compte, pas de statistiques et pas de publicité."
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Tu información nunca sale de este teléfono, salvo hacia los sitios de los que te das de baja. No hay servidor de Exnay, ni cuenta, ni analíticas, ni seguimiento."
+      "value": "Tu información nunca sale de este teléfono, salvo hacia los sitios de los que te excluyes. No hay servidor de Exnay, ni cuenta, ni analíticas, ni anuncios."
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Ihre Informationen verlassen dieses Telefon nie, außer zu den Websites, bei denen Sie sich abmelden. Es gibt keinen Opt-Out-Kit-Server, kein Konto, keine Analyse und kein Tracking."
+      "value": "Deine Daten verlassen dieses Telefon nie, außer zu den Seiten, von denen du dich abmeldest. Es gibt keinen Exnay-Server, kein Konto, keine Analysen und keine Werbung."
      }
     }
    }
@@ -32634,6 +32611,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "und %lld weitere E-Mails als zweiten Weg gesendet"
+     }
+    }
+   }
+  },
+  "github.com/dcreey/opt-out-kit": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "github.com/dcreey/opt-out-kit"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "github.com/dcreey/opt-out-kit"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "github.com/dcreey/opt-out-kit"
      }
     }
    }
