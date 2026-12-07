@@ -6,6 +6,7 @@ Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotiona
 - **Subtitle:** Free data broker removal
 - **Category:** Utilities (secondary: Productivity)
 - **Price:** Free. No in-app purchases.
+- **Availability:** every country and region except mainland China (174 of 175; China needs filings the app does not have yet). New ones Apple adds are included.
 - **Support URL:** https://github.com/dcreey/opt-out-kit/issues
 - **Marketing URL:** https://github.com/dcreey/opt-out-kit
 - **Privacy policy URL:** https://github.com/dcreey/opt-out-kit/blob/main/PRIVACY.md
