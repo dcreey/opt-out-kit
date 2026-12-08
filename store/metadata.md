@@ -80,8 +80,22 @@ Exnay does not give legal advice. Broker pages change often; the app records whe
 **What's new (1.0)**
 First release.
 
-**App Review notes**
-Exnay has no account or login. Open the app, add a profile (any name and a US address work), then open the Queue tab, pick a kind of broker and tap a site to see the page filled in. Automatic protection is off until the person turns it on at first use; once on, it fills and sends opt-out forms to broker sites itself (a full pass first, a repeat every 3 months and a full re-test every 6) and leaves anything with a human check to the person. The app contacts only the data-broker websites the person opens. The advertising ID is requested (App Tracking Transparency prompt) only when a broker's form asks for it, and is passed only to that form, solely to remove the person's phone from that broker's advertising profile (an advertising-related use). It is never stored, never sent to us (there is no server) and never used to track the person or show ads. Declared as Device ID, app functionality. Details: docs/ADVERTISING-ID.md in the public repository.
+**App Review notes** (also the reply to App Review's request for more information, 2026-12-08; the screen recording is attached to the reply)
+1. SCREEN RECORDING: attached, recorded on an iPhone running the latest iOS. It starts at launch and shows the typical flow on a phone already in use: home with the person's progress, the profile in Settings (first use asks for the same details), choosing a kind of broker in the Queue, a broker's opt-out page opened and filled in by the app, the person finishing it, the email opt-out, the Email links tab and Settings. There is no account, login, user-generated content or paid content.
+
+2. PURPOSE AND AUDIENCE: Data brokers collect and sell people's names, addresses, phone numbers and relatives. Each has its own opt-out page or email, and doing them by hand takes hours. Exnay is a free, open-source app for anyone who wants their personal data removed from these companies. It keeps a directory of about 830 brokers, opens each broker's own opt-out page, fills in the person's details, and walks them through what is left (human checks, phone or ID steps), so a few minutes a day replaces hours of forms.
+
+3. HOW TO USE IT: No login or sample files are needed. Open the app, add a profile (any name and a US address work), open the Queue tab, pick a kind of broker and tap a site: the broker's page opens with the details filled in. Pressing the page's own button sends it; the app never solves a human check. Other features: the email opt-out (Queue, "Email"), the Email links tab (paste or share a confirmation link from Mail), the Sites tab (every broker and its status) and Settings (profile, automatic protection, privacy). Automatic protection is off until the person turns it on; once on, it fills and sends opt-out forms itself (a full pass first, a repeat every 3 months and a re-test every 6) and leaves anything with a human check to the person.
+
+4. EXTERNAL SERVICES: None of our own. There is no Exnay server, account, analytics, ads, AI service or payment processor. The app contacts only the data broker websites the person opts out of (in its built-in web view), California's DROP site when the person uses it, and the person's own mail app for email opt-outs. The broker directory and ZIP code places (GeoNames, CC BY 4.0) are bundled in the app. Everything the person enters is stored encrypted on the phone.
+
+5. REGIONAL DIFFERENCES: The app works the same everywhere. The directory comes from US state broker registries, so its main audience is the US. Outside the US it shows first the brokers that collect data in the person's country, and each request cites the privacy law that applies (CCPA, GDPR, UK GDPR, PIPEDA and others). California's DROP is offered to California residents. The app is in English, French, Spanish and German, and is not offered in mainland China.
+
+6. REGULATED INDUSTRY: Not applicable. The app gives no legal advice and acts for no one but the person using it; it fills in the broker's own public opt-out form in the person's own name, as anyone may do in a browser. It includes no protected third-party material.
+
+7. IN-APP PURCHASE: None. The app is free, with no purchases or subscriptions.
+
+ADVERTISING ID: requested (App Tracking Transparency prompt) only when a broker's form asks for it, and passed only to that form, solely to remove the person's phone from that broker's advertising profile. It is never stored, never sent to us (there is no server) and never used to track the person or show ads. Declared as Device ID, app functionality. Details: docs/ADVERTISING-ID.md in the public repository, github.com/dcreey/opt-out-kit
 
 ## Screenshots and app preview
 
