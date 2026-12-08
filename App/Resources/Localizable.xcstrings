@@ -1657,6 +1657,29 @@
     }
    }
   },
+  "A VPN is on": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Un VPN est activé"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Hay una VPN activada"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ein VPN ist eingeschaltet"
+     }
+    }
+   }
+  },
   "A bank spots that someone is using your name to open a credit card and blocks it before you ever find out.": {
    "extractionState": "manual",
    "localizations": {
@@ -7817,6 +7840,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "Nicht öffnen"
+     }
+    }
+   }
+  },
+  "Don't warn me again": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ne plus m'avertir"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "No volver a avisarme"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nicht mehr warnen"
      }
     }
    }
@@ -22537,6 +22583,29 @@
      "stringUnit": {
       "state": "translated",
       "value": "Manche Datenhändler melden dein Telefon über seine Werbe-ID ab (auch MAID oder IDFA genannt). Teile sie einmal mit Exnay – sie wird nur in diesen Abmeldungen verwendet."
+     }
+    }
+   }
+  },
+  "Some data brokers refuse visits through a VPN, and a VPN's ad or tracker blocking can stop opt-out pages from opening (many are on privacy portals such as OneTrust). If a site will not load, pause the VPN or its blocking and try again.": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Certains courtiers en données refusent les visites passant par un VPN, et le blocage des publicités ou des traqueurs d'un VPN peut empêcher les pages de désinscription de s'ouvrir (beaucoup sont sur des portails de confidentialité comme OneTrust). Si un site ne se charge pas, mettez le VPN ou son blocage en pause et réessayez."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Algunos brókers de datos rechazan las visitas a través de una VPN, y el bloqueo de anuncios o rastreadores de una VPN puede impedir que se abran las páginas de exclusión (muchas están en portales de privacidad como OneTrust). Si un sitio no carga, pausa la VPN o su bloqueo y vuelve a intentarlo."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Manche Datenhändler lehnen Besuche über ein VPN ab, und die Werbe- oder Tracker-Sperre eines VPN kann verhindern, dass sich Opt-out-Seiten öffnen (viele liegen auf Datenschutzportalen wie OneTrust). Wenn eine Seite nicht lädt, pausiere das VPN oder seine Sperre und versuche es erneut."
      }
     }
    }

@@ -276,6 +276,14 @@ took back its time to run in the background.", "... when you left the app.", "..
 Keep the app open while it runs, so iOS does not stop it again." **Carry on** (`resume-run`) runs it; **Not now** (`resume-not-now`) leaves it as if Stop had
 been pressed: it is not asked again (decided 2026-11-24; it asked each time the app came back), and Run now on the automatic opt-out page carries it on. The notification that says a run paused still says to open Exnay to carry on.
 
+**A VPN is on.** Opening the app with a VPN connected (first launch, or back from the background; not a glance at Control Center) shows an alert, "A VPN is
+on": some brokers refuse visits through a VPN, and a VPN's ad or tracker blocking can stop opt-out pages from opening (many are on privacy portals such as
+OneTrust), so if a site will not load, pause the VPN or its blocking and try again. **Got it** (`vpn-ok`) closes it until the app is next opened; **Don't warn
+me again** (`vpn-never`) turns it off for good. It waits for the walkthrough, what's new, the terms question and "Carry on with the opt-out run?". Why: on
+2026-12-08 a VPN's DNS blocking (Proton VPN's NetShield answers "no such domain" for `privacyportal.onetrust.com`) stopped Clearview's form from loading, and
+the app only offered the email. The VPN is noticed on the phone (`VPNCheck`: a VPN interface, `utun`, `ipsec`, `ppp`, `tap`, `tun`, among the networks in use);
+nothing is sent anywhere. It cannot see a DNS filter that is not a VPN (a DNS profile, a filtering router).
+
 **A site only for some people.** A site whose `only_for` says it holds data only on one group (agile-ed.com: people who work in US schools) shows "Not for
 you, unless you are in its group" in its header and a card at the top of its page: "Only holds data on ...", what that means, and the site's own words. On the
 automatic opt-out page its line is "Only holds data on ...: nothing to do unless that is you". It counts as done.

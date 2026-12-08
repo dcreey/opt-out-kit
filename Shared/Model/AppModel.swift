@@ -89,6 +89,12 @@ final class AppModel: ObservableObject {
     /// A run stopped before finishing (paused, or cut off when the app was closed) and the app is on screen: ask the person whether to carry on. Never carried on
     /// by itself (decided 2026-11-24).
     @Published var askToResume = false
+    /// A VPN was on when the person opened the app: they are told once per opening that it, or its ad and tracker blocking, can stop broker pages from opening.
+    /// Not again while the app stays open, and never once they choose "Don't warn me again" (`vpnWarningOffKey`).
+    @Published var vpnWarning = false
+    static let vpnWarningOffKey = "vpn.warning.off"
+    /// The app has been in front since it started: coming back from the background counts as opening it again; a glance at Control Center does not.
+    private var openedBefore = false
     /// What happened to the run as it went (`RunLog`), for the run export. Loaded once; written after each entry, off the main thread.
     private(set) var runLog = RunLog()
     /// When the app last left the screen, for the run log ("away for N seconds").
@@ -1349,8 +1355,23 @@ final class AppModel: ObservableObject {
             logRun(.foreground)
             household.updateAuto { $0.pausedAt = nil; $0.pauseReason = nil }
         }
+        let opened = !openedBefore || leftScreenAt != nil
+        openedBefore = true
+        if opened { warnIfVPN() }
         leftScreenAt = nil
         offerToResume()
+    }
+
+    /// The person opened the app with a VPN on: warn them (`vpnWarning`), unless they turned the warning off.
+    func warnIfVPN() {
+        guard platform.vpnIsOn, !defaults.bool(forKey: Self.vpnWarningOffKey) else { return }
+        vpnWarning = true
+    }
+
+    /// "Don't warn me again" on the VPN warning.
+    func turnOffVPNWarning() {
+        defaults.set(true, forKey: Self.vpnWarningOffKey)
+        vpnWarning = false
     }
 
     /// A run that stopped before finishing, with the app on screen and no run going: ask the person whether to carry on (`askToResume`).

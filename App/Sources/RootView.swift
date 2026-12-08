@@ -76,6 +76,15 @@ struct RootView: View {
         } message: {
             Text(model.resumeQuestion)
         }
+        // Opened with a VPN on: it, or its ad and tracker blocking, can stop broker pages from opening. Shown after the walkthrough, what's new and the resume question.
+        .alert("A VPN is on", isPresented: Binding(
+            get: { model.vpnWarning && model.pending == .nothing && !model.askToResume && !model.termsNeedAnswer },
+            set: { if !$0 { model.vpnWarning = false } })) {
+            Button("Got it", role: .cancel) { model.vpnWarning = false }.accessibilityIdentifier("vpn-ok")
+            Button("Don't warn me again") { model.turnOffVPNWarning() }.accessibilityIdentifier("vpn-never")
+        } message: {
+            Text("Some data brokers refuse visits through a VPN, and a VPN's ad or tracker blocking can stop opt-out pages from opening (many are on privacy portals such as OneTrust). If a site will not load, pause the VPN or its blocking and try again.")
+        }
         .fullScreenCover(isPresented: Binding(
             get: { model.pending == .walkthrough },
             set: { _ in })) {

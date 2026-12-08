@@ -35,6 +35,7 @@ label refers to. Full details, with the code that handles it: [docs/ADVERTISING-
 
 The app connects only to the websites of the brokers you open, to pages and email links you ask it to open, and to Apple for installing and updating the app.
 Pages the app opens are sent a Global Privacy Control signal that tells the site not to sell or share your data.
+The app looks, on the phone, whether a VPN is connected, so it can warn you that a VPN's blocking can stop broker pages from opening. That is not sent anywhere.
 
 ## Notifications
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import MessageUI
+import CFNetwork
 import OptOutKitCore
 
 /// The phone behind `AppModel` (`AppPlatform`): the screen's idle timer, background time, notifications and reminders, the advertising ID, the Keychain, the clipboard and
@@ -16,6 +17,7 @@ final class IOSPlatform: AppPlatform {
     var protectedDataAvailableName: Notification.Name? { UIApplication.protectedDataDidBecomeAvailableNotification }
     func canOpen(_ url: URL) -> Bool { UIApplication.shared.canOpenURL(url) }
     var canComposeMail: Bool { MFMailComposeViewController.canSendMail() }
+    var vpnIsOn: Bool { VPNCheck.isOn }
     func copyToClipboard(_ value: String, forSeconds seconds: TimeInterval) {
         UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: value]], options: [.expirationDate: Date().addingTimeInterval(seconds)])
     }
@@ -81,3 +83,18 @@ final class IOSPlatform: AppPlatform {
 
 @available(iOS 26.0, *)
 extension ContinuedRun: ContinuedRunning {}
+
+
+/// Whether a VPN looks switched on. iOS has no call that says so; the networks in use (`__SCOPED__` of the system's proxy settings) list a VPN's own interface
+/// (`utun`, `ipsec`, `ppp`, `tap`, `tun`) while one is connected. iOS's own idle `utun` interfaces are not in that list. Nothing is sent anywhere: it is read on the phone.
+/// A UI test sees no VPN (the simulator shares the Mac's network, which may have one) unless it passes `-uitest-vpn-on`.
+enum VPNCheck {
+    static var isOn: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uitest-vpn-on") { return true }
+        if args.contains(where: { $0.hasPrefix("-uitest") }) { return false }
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any],
+              let scoped = settings["__SCOPED__"] as? [String: Any] else { return false }
+        return scoped.keys.contains { name in ["utun", "ipsec", "ppp", "tap", "tun"].contains { name.hasPrefix($0) } }
+    }
+}

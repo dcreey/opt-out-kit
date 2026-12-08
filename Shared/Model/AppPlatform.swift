@@ -18,6 +18,9 @@ protocol AppPlatform: AnyObject {
     func canOpen(_ url: URL) -> Bool
     var canComposeMail: Bool { get }
     func copyToClipboard(_ value: String, forSeconds seconds: TimeInterval)
+    /// True when a VPN looks switched on (an active VPN network interface). Read on the phone only, never sent anywhere: the app warns that a VPN, or its
+    /// ad and tracker blocking, can stop broker pages from opening (`AppModel.vpnWarning`).
+    var vpnIsOn: Bool { get }
 
     // Notifications and reminders
     func requestNotificationPermission()
@@ -74,6 +77,7 @@ enum AppPlatformHolder {
 final class HeadlessPlatform: AppPlatform {
     var keepScreenAwake = false
     var appIsActive = true
+    var vpnIsOn = false
     private var nextTask = 1
     private(set) var clipboard: [String] = []
     private(set) var notifications: [String] = []
