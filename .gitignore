@@ -36,3 +36,7 @@ exnay-run*.zip
 
 __pycache__/
 *.pyc
+
+# Secrets never go in the repo (lab rule 6)
+.env
+.env.*

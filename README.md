@@ -2,6 +2,8 @@
 
 An iPhone app that gets your personal data out of data brokers. It knows about 830 of them, does as much of each opt-out as it can, and walks you through the rest.
 
+Part of [Useful AI Lab](https://usefulailab.org/projects/exnay).
+
 Free, open source, no account, no server, no analytics, no ads. What you enter stays encrypted on your phone and goes only to the broker you opt out of.
 
 ## What it does
