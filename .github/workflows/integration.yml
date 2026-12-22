@@ -37,6 +37,10 @@ env:
   # (about two minutes), so it is given that much less.
   PACKAGES_SECONDS: 120
 
+# Read-only by default; a job that needs more says so itself.
+permissions:
+  contents: 'read'
+
 jobs:
   ui:
     name: 'UI tests ${{ matrix.index }}'
@@ -55,11 +59,14 @@ jobs:
       # shards that boot first. One commit, no history, for every job (file times come from contents: tools/ci_file_times.py). Shard 0 builds, so it
       # takes the whole tree; the others only test, so they take just what they read (the shard splitter, its timings and the test sources it lists the
       # tests from), about 1 MB.
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
         if: 'matrix.index == 0'
-      - uses: 'actions/checkout@v4'
+        with:
+          persist-credentials: false
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
         if: 'matrix.index != 0'
         with:
+          persist-credentials: false
           fetch-depth: 1
           sparse-checkout: |
             tools
@@ -85,7 +92,7 @@ jobs:
       - name: 'Restore the generated project (XcodeGen runs only when project.yml or the list of files changed)'
         if: 'matrix.index == 0'
         id: 'xcproj'
-        uses: 'actions/cache@v4'
+        uses: 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9' # v6.1.0  # zizmor: ignore[cache-poisoning] this run only tests; releases are built by release.yml, which restores no cache
         with:
           path: |
             OptOutKit.xcodeproj
@@ -103,7 +110,7 @@ jobs:
       - name: 'Restore XcodeGen'
         if: 'matrix.index == 0 && steps.files.outputs.same != ''true'''
         id: 'xcodegen'
-        uses: 'actions/cache@v4'
+        uses: 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9' # v6.1.0  # zizmor: ignore[cache-poisoning] this run only tests; releases are built by release.yml, which restores no cache
         with:
           path: '~/xcodegen'
           key: 'xcodegen-${{ env.XCODEGEN_VERSION }}'
@@ -114,10 +121,12 @@ jobs:
           mkdir -p ~/xcodegen && unzip -q /tmp/xcodegen.zip -d ~/xcodegen
       - name: 'Generate the project'
         if: 'matrix.index == 0 && steps.files.outputs.same != ''true'''
+        env:
+          FILES_LIST: '${{ steps.files.outputs.list }}'
         run: |
           XG=$(find ~/xcodegen -type f -name xcodegen -perm -u+x | head -1)
           "$XG" --version && "$XG" generate
-          echo "${{ steps.files.outputs.list }}" > OptOutKit.xcodeproj/.files
+          echo "$FILES_LIST" > OptOutKit.xcodeproj/.files
       - name: 'Give each file a time worked out from its contents (so a restored build folder rebuilds only what changed)'
         if: 'matrix.index == 0'
         run: 'python3 tools/ci_file_times.py'
@@ -133,17 +142,19 @@ jobs:
       - name: 'Restore the app''s build folder (saved again by this step''s post step, at the end of the job, so nothing waits for it)'
         if: 'matrix.index == 0'
         id: 'dd'
-        uses: 'actions/cache@v4'
+        uses: 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9' # v6.1.0  # zizmor: ignore[cache-poisoning] this run only tests; releases are built by release.yml, which restores no cache
         with:
           path: 'DerivedData'
           key: 'dd-${{ env.CACHE_VERSION }}-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.week }}-${{ steps.src.outputs.hash }}'
           restore-keys: 'dd-${{ env.CACHE_VERSION }}-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.week }}-'
       - name: 'Build the app and its tests once, for every shard'
         if: 'matrix.index == 0'
+        env:
+          DD_CACHE_HIT: '${{ steps.dd.outputs.cache-hit }}'
         run: |
           set -o pipefail
           # Which cache the build started from (actions/cache only says whether the key matched exactly; a build folder already here means an earlier one).
-          if [ "${{ steps.dd.outputs.cache-hit }}" = true ]; then CACHE=exact; elif [ -d DerivedData ]; then CACHE="earlier build"; else CACHE=none; fi
+          if [ "$DD_CACHE_HIT" = true ]; then CACHE=exact; elif [ -d DerivedData ]; then CACHE="earlier build"; else CACHE=none; fi
           xcodebuild build-for-testing -project OptOutKit.xcodeproj -scheme OptOutKit \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData \
             -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation -showBuildTimingSummary \
@@ -157,7 +168,7 @@ jobs:
         run: 'bash fixtures/build_catalog.sh "$PWD/DerivedData/Build/Products/FixtureCatalog.sqlite"'
       - name: 'Hand the build to the other shards'
         if: 'matrix.index == 0'
-        uses: 'actions/upload-artifact@v4'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # v7.0.2
         with:
           name: 'ui-test-products'
           path: 'DerivedData/Build/Products'
@@ -183,7 +194,7 @@ jobs:
           echo "::error::no build from shard 0 after 45 minutes"; exit 1
       - name: 'Download the build'
         if: 'matrix.index != 0'
-        uses: 'actions/download-artifact@v4'
+        uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333' # v8.0.2
         with:
           name: 'ui-test-products'
           path: 'DerivedData/Build/Products'
@@ -249,7 +260,7 @@ jobs:
           python3 tools/ci_shards.py --failures-from-log xcodebuild.log | tee failures.txt
           if grep -q '^::warning title=Flaky' failures.txt; then touch flaky; fi
       # Kept when a test failed, even if it passed when run again, so a flaky test's recording can be read.
-      - uses: 'actions/upload-artifact@v4'
+      - uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # v7.0.2
         if: 'failure() || hashFiles(''flaky'') != '''''
         with:
           name: 'results-${{ matrix.index }}'
@@ -263,7 +274,9 @@ jobs:
     runs-on: 'macos-26'
     timeout-minutes: 120
     steps:
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
+        with:
+          persist-credentials: false
       - name: 'Use the newest Xcode, and start booting a simulator'
         run: |
           sudo xcode-select -s "$(find /Applications -maxdepth 1 -name 'Xcode*.app' | sort -V | tail -1)"
@@ -298,7 +311,7 @@ jobs:
       - name: 'Report failures'
         if: 'always()'
         run: '[ -f xcodebuild.log ] && python3 tools/ci_shards.py --failures-from-log xcodebuild.log || true'
-      - uses: 'actions/upload-artifact@v4'
+      - uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # v7.0.2
         if: 'failure()'
         with:
           name: 'e2e-results'

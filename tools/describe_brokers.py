@@ -58,7 +58,7 @@ BUYERS = [
     ("advertisers", r"advertis|marketers|marketing (partners|companies|purposes)|brands"), ("brokers", r"data brokers?|resellers?|data partners|aggregators"),
     ("employers", r"employers|recruit|staffing|human resources"), ("landlords", r"landlords?|property managers?|tenant"),
     ("lenders", r"lenders|banks|financial institutions|insurers|insurance compan"), ("government", r"law enforcement|government (agenc|entit)|public safety"),
-    ("businesses", r"business customers|b2b|sales teams|enterprise|corporate customers|our clients|our customers"), ("publishers", r"publishers|ad exchanges|ad platforms|demand[- ]side"),
+    ("businesses", r"business customers|\bb2b\b|sales teams|enterprise|corporate customers|our clients|our customers"), ("publishers", r"publishers|ad exchanges|ad platforms|demand[- ]side"),
     ("researchers", r"nonprofit|researchers|universities|political campaigns"),
 ]
 NOT_SOLD = re.compile(r"(do|does|will) not sell|don.t sell|never sell|not sold", re.I)

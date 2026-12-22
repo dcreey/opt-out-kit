@@ -15,11 +15,17 @@ on:
   #   branches: [main]
   #   paths: ["brokers/**", "schema/**", "Packages/OptOutKitCore/Sources/**"]
 
+# Read-only by default; a job that needs more says so itself.
+permissions:
+  contents: 'read'
+
 jobs:
   pipeline:
     runs-on: 'macos-latest'
     steps:
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
+        with:
+          persist-credentials: false
       - name: 'Run the pipeline'
         working-directory: 'Packages/OptOutKitCore'
         run: |
@@ -32,7 +38,7 @@ jobs:
         if: 'always()'
         run: |
           cat "$RUNNER_TEMP/pipeline-report.md" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: 'actions/upload-artifact@v4'
+      - uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # v7.0.2
         if: 'always()'
         with:
           name: 'pipeline-report'

@@ -3,5 +3,5 @@
   "private": true,
   "description": "Unit tests for the app's page scripts (App/PageScripts/*.js), run in a headless DOM. docs/TESTING.md, \"Page scripts\".",
   "scripts": { "test": "node --test" },
-  "devDependencies": { "jsdom": "^26.1.0" }
+  "devDependencies": { "jsdom": "^31.3.0" }
 }
