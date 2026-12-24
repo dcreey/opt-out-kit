@@ -1,0 +1,62 @@
+# yamllint disable-file
+# Manual refreshes for Exnay (lab rule 35), in the lab tracker's own format (flow maps, double quotes), so yamllint is
+# off for this file. Read weekly by tools/refreshes.mjs in useful-ai-lab.
+# The directory and broker workflows are switched to manual runs for now (docs/JURISDICTIONS.md), so their jobs are here.
+
+- id: broker-registries
+  what: "Refresh the state data broker registries (CA, TX, OR, VT) and the directory"
+  why_manual: "Brokers register each January; the Refresh directory workflow is switched to manual runs, and Vermont's bulk download needs the owner's free account"
+  schedule: { yearly: "03-01" }
+  lead_days: 21
+  who: owner+agent
+  agent_prompt: "In ~/dev/opt-out-kit, ask the owner to download Vermont's data broker list from bizfilings.vermont.gov into registries/inbox/ (it needs their account). Then run python3 tools/registries.py fetch and python3 tools/registries.py merge --add-sites (pip install -r tools/requirements.txt first), profile the new sites as docs/DIRECTORY.md says, run swift test --package-path Packages/OptOutKitCore and the YAML lint, and commit on a branch for the owner to review. Don't push."
+  done_when: { path: registries/summary.json, field: generated }
+  est_time: 3h
+  est_cost: $0
+  confirm: "California's annual registration deadline is January 31; when CA, TX and OR post the year's updated lists isn't written down (March 1 is assumed)"
+
+- id: jurisdictions-review
+  what: "Review each state's and country's privacy-law facts (jurisdictions/*.yml reviewed dates)"
+  why_manual: "Law facts are read by a person; tools/check_jurisdictions.py fails when a reviewed date is older than 180 days"
+  schedule: { months: [4, 10], day: 1 }
+  lead_days: 21
+  who: agent
+  agent_prompt: "In ~/dev/opt-out-kit, run python3 tools/check_jurisdictions.py. For each entry near or past 180 days, open its registry and privacy-law sources, correct jurisdictions/us.yml or countries.yml through tools/yamlio.py, bump reviewed, run swift test --package-path Packages/OptOutKitCore and the YAML lint, and commit. Don't push."
+  done_when: { path: jurisdictions/us.yml, match: 'reviewed:' }
+  est_time: 3h
+  est_cost: $0
+
+- id: new-state-registries-2027
+  what: "Add Connecticut's and New Jersey's broker registries when they open in 2027, and Vermont's 2027 changes"
+  why_manual: "A new registry needs its importer added to tools/registries.py and its status set in jurisdictions/us.yml"
+  schedule: { once: "2027-03-01" }
+  lead_days: 21
+  who: agent
+  agent_prompt: "In ~/dev/opt-out-kit, check whether Connecticut's (Department of Consumer Protection, from 2027-01-01) and New Jersey's data broker registries are published. For each that is, set status: live and fetcher: in jurisdictions/us.yml, add the importer to FETCHERS in tools/registries.py (docs/JURISDICTIONS.md, Keeping it current), run fetch and merge, run the tests and YAML lint, and commit. Don't push."
+  done_when: { issue: closed }
+  est_time: 3h
+  est_cost: $0
+
+- id: broker-pipeline-run
+  what: Run the read-only broker pipeline over every broker definition and fix what broke
+  why_manual: "The Broker pipeline workflow (weekly before) is switched to manual runs; a FAIL means a page changed or a definition is wrong"
+  schedule: { monthly: 10 }
+  lead_days: 7
+  who: agent
+  agent_prompt: "In ~/dev/opt-out-kit, start the 'Broker pipeline' workflow by hand (gh workflow run pipeline.yml; GitHub's free runners for a public repo), read its results, and for each FAIL fix the definition in brokers/ with a test. BLOCKED isn't a failure. Run the unit tests and lint, and commit. Don't push. Report NEEDS RESEARCH brokers."
+  done_when: { issue: closed }
+  est_time: 1h
+  est_cost: "$0 (free GitHub Actions minutes)"
+  confirm: "Whether the owner wants this monthly while the workflow stays off, or turned back on as a weekly schedule"
+
+- id: testflight-build
+  what: Upload a new TestFlight build before the current one expires (90 days)
+  why_manual: "TestFlight builds expire after 90 days; uploading needs the owner's App Store Connect key and approval"
+  schedule: { every_days: 80 }
+  lead_days: 10
+  who: owner
+  agent_prompt: "In ~/dev/opt-out-kit, raise CFBundleVersion for the app and the share extension in project.yml, run the unit tests (swift test for Packages/OptOutKitCore and Packages/AssistedRunLogic), commit, and tell the owner to push and run tools/release_testflight.sh (it checks CI with tools/release_gate.py --for testflight). Don't push or upload yourself."
+  done_when: { path: project.yml, match: 'CFBundleVersion: ' }
+  est_time: 45m
+  est_cost: "$0 (Apple Developer membership already paid)"
+  confirm: "That build 81 (project.yml, 2026-12-07) was uploaded and Exnay is still in TestFlight beta rather than on the App Store"
