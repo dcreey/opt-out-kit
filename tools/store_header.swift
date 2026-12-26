@@ -80,5 +80,5 @@ try canvas(3840, 2560, "search.png") { rect in
     phone(shot("c-first"), in: rect(3060, 640, 820, 820 * 2868 / 1320), tilt: -2, alpha: 0.9)
     sun(in: rect(836, 805, 950, 950))
     text("Get your data back from 830 data brokers", size: 150, weight: .heavy, color: gold, in: rect(1860, 800, 1144, 640))
-    text("Free. Open source. No account.", size: 84, weight: .semibold, color: .white, in: rect(1860, 1460, 1144, 300))
+    text("Open source. No account.", size: 84, weight: .semibold, color: .white, in: rect(1860, 1460, 1144, 300))
 }
