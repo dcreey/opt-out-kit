@@ -98,7 +98,7 @@ jobs:
       - run: 'git ls-files -z ''*.sh'' | xargs -0 shellcheck'
 
   checks:
-    name: 'Data, tools and translations'
+    name: 'Unit tests (data, tools and translations)'
     runs-on: 'ubuntu-latest'
     timeout-minutes: 15
     steps:
@@ -124,7 +124,7 @@ jobs:
         run: 'npm ci --no-audit --no-fund && npm test'
 
   packages:
-    name: 'Mac package tests'
+    name: 'Unit tests (Mac packages)'
     runs-on: 'macos-26'
     timeout-minutes: 20
     steps:
