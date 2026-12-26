@@ -8,7 +8,7 @@ Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotiona
 - **Price:** Free. No in-app purchases.
 - **Availability:** every country and region except mainland China (174 of 175; China needs filings the app does not have yet). New ones Apple adds are included.
 - **Support URL:** https://github.com/dcreey/opt-out-kit/issues
-- **Marketing URL:** https://github.com/dcreey/opt-out-kit
+- **Marketing URL:** https://usefulailab.org/projects/exnay (the only website link a person can tap; web addresses in the description are plain text)
 - **Privacy policy URL:** https://github.com/dcreey/opt-out-kit/blob/main/PRIVACY.md
 - **Copyright:** 2026 Dylan Yurgionas
 - **Age rating:** 4+ answered honestly (no objectionable content of its own; it opens broker websites the person chooses, in the app's built-in web view)
@@ -75,6 +75,9 @@ The details, and the code that handles it, are public: github.com/dcreey/opt-out
 
 IN YOUR LANGUAGE
 English, French, Spanish and German.
+
+FROM THE USEFUL AI LAB
+Exnay is a project of the Useful AI Lab (usefulailab.org), which makes open-source tools that put AI to use for as many people as possible. How Exnay was made, and what comes next: usefulailab.org/projects/exnay
 
 Exnay does not give legal advice. Broker pages change often; the app records when each was last checked.
 
