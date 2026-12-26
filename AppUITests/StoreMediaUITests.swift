@@ -95,6 +95,14 @@ final class StoreMediaUITests: UITestCase {
         app.launch()
         dismissCarryOn(app)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        // Scrolled past "People search", whose text says "for free" (about those sites, not this app): App Review refuses price words in store images.
+        let priced = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'for free'")).firstMatch
+        let nextKind = app.staticTexts["Device and location data"].firstMatch
+        XCTAssertTrue(nextKind.waitForExistence(timeout: 5))
+        let top = app.frame.height * 0.135
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: top - nextKind.frame.minY)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertFalse(priced.exists && priced.frame.maxY > app.frame.height * 0.10, "the price word is behind the navigation bar")
         snap("c-first", into: dir)
     }
 
