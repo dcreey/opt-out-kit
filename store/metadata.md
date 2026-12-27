@@ -3,12 +3,12 @@
 Fields as entered in App Store Connect. Limits: name 30, subtitle 30, promotional text 170, keywords 100, description 4000.
 
 - **Name:** Exnay: Opt Out Kit
-- **Subtitle:** Free data broker removal
+- **Subtitle:** Guided data broker removal
 - **Category:** Utilities (secondary: Productivity)
 - **Price:** Free. No in-app purchases.
 - **Availability:** every country and region except mainland China (174 of 175; China needs filings the app does not have yet). New ones Apple adds are included.
 - **Support URL:** https://github.com/dcreey/opt-out-kit/issues
-- **Marketing URL:** https://github.com/dcreey/opt-out-kit
+- **Marketing URL:** https://usefulailab.org/projects/exnay (the only website link a person can tap; web addresses in the description are plain text)
 - **Privacy policy URL:** https://github.com/dcreey/opt-out-kit/blob/main/PRIVACY.md
 - **Copyright:** 2026 Dylan Yurgionas
 - **Age rating:** 4+ answered honestly (no objectionable content of its own; it opens broker websites the person chooses, in the app's built-in web view)
@@ -19,7 +19,7 @@ What a person sees before reading anything else: an App Store search result, and
 the keywords (not the description), counts each word once across all three, and handles plurals itself, so the keywords repeat no word of the name or subtitle.
 
 - **Header and Search Results images** (App Store Connect's "Header and Search Results" tab, iOS 27): `header.png`, 3840 x 1646, the sun with the app's screens
-  fanned out on either side; `search.png`, 3840 x 2560, the sun, "Get your data back from 830 data brokers" and "Free. Open source. No account." inside
+  fanned out on either side; `search.png`, 3840 x 2560, the sun, "Get your data back from 830 data brokers" and "Open source. No account." inside
   Apple's art safe area, two screens to the right. Made by `swift tools/store_header.swift <folder of c-*.png> <out>`; uploaded through the Asset Library API
   (`appAssetLibraryImages`, then `appAssetLibraryPlacements` with `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` on the en-US localization).
   Without them the App Store shows the preview and screenshots in those places.
@@ -28,12 +28,13 @@ the keywords (not the description), counts each word once across all three, and 
 - **Product page header:** icon, name, subtitle, Get, the rating and age rating, then the screenshots. The promotional text is the first lines of the description,
   shown before "more".
 - **Name:** Exnay: Opt Out Kit
-- **Subtitle:** Free data broker removal (was "Opt out of data brokers", which repeated "opt out" from the name and left out "free" and "removal").
+- **Subtitle:** Guided data broker removal (was "Free data broker removal": App Review rejected it in December 2026 under guideline 2.3.7, since "free" is a price reference).
+- **No price words** ("free", "no cost") in the name, subtitle, keywords, promotional text, screenshots or the header and search images. Apple allows them only in the description.
 - **Keywords:** see below (97 of 100); none repeats a word of the name or subtitle.
 - **First screenshots:** 1 and 2 of the captioned set below ("Get your data back from 830 data brokers", "It sends the opt-outs for you").
 
 **Promotional text**
-Free, open source, and private: no account, no server, no ads. Pick a kind of data broker each day and the app fills in the opt-out for you.
+Open source and private: no account, no server, no ads. Pick a kind of data broker each day and the app fills in the opt-out for you.
 
 **Keywords**
 privacy,people search,delete me,remove,personal info,CCPA,GDPR,identity,address,phone number,spam
@@ -75,6 +76,9 @@ The details, and the code that handles it, are public: github.com/dcreey/opt-out
 IN YOUR LANGUAGE
 English, French, Spanish and German.
 
+FROM THE USEFUL AI LAB
+Exnay is a project of the Useful AI Lab (usefulailab.org), which makes open-source tools that put AI to use for as many people as possible. How Exnay was made, and what comes next: usefulailab.org/projects/exnay
+
 Exnay does not give legal advice. Broker pages change often; the app records when each was last checked.
 
 **What's new (1.0)**
@@ -113,7 +117,7 @@ the status bar to 9:41 and full, light mode.
 | 2 | `c-run-report` | It sends the opt-outs for you | The first run fills in and sends every form it can, while you do something else. |
 | 3 | `c-batch` | You only do what needs a person | Exnay fills in each form. You tick "I am human" and send: one tap per site. |
 | 4 | `c-summary` | See what you have taken back | Every request sent, by kind of broker, and what it stops them doing. |
-| 5 | `c-activity` | Protection that keeps going | It sends again every 3 months and re-tests every site every 6. Free, for good. |
+| 5 | `c-activity` | Protection that keeps going | It sends again every 3 months and re-tests every site every 6. |
 | 6 | `c-email-links` | Confirmation emails, handled | Share a broker's link from your mail app. Exnay opens it and fills in the form. |
 | 7 | `c-sites` | Every broker in one place | Search any site and see when it was sent and what is left. |
 | 8 | `c-home` | Private by design | No account, no server, no ads. Your details stay encrypted on your phone and go only to the broker. |
