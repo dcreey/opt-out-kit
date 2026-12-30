@@ -13479,6 +13479,29 @@
     }
    }
   },
+  "Manual opt-out guide: Yael Grauer's BADBOOL, CC BY-NC-SA 4.0": {
+   "extractionState": "manual",
+   "localizations": {
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Guide manuel de retrait : BADBOOL de Yael Grauer, CC BY-NC-SA 4.0"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Guía manual de exclusión: BADBOOL de Yael Grauer, CC BY-NC-SA 4.0"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Manuelle Austragungsanleitung: BADBOOL von Yael Grauer, CC BY-NC-SA 4.0"
+     }
+    }
+   }
+  },
   "Many sites email you a link or a code after you send the form, and only remove you once you confirm it. The email can take a few minutes, so look in your spam folder too.": {
    "extractionState": "manual",
    "localizations": {

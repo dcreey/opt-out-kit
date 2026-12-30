@@ -81,8 +81,8 @@ Other published guides say the same: [Cloaked](https://help.cloaked.app/hc/en-us
 ## Existing walkthroughs we can lean on
 
 - **EasyOptOuts' list** is already the source of our directory (now 856 sites: EasyOptOuts' 214 plus every broker in the state registries).
-- **[Big Ass Data Broker Opt-Out List](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List)** is the best volunteer-maintained
-  guide. It is licensed CC BY-NC-SA (non-commercial, attribution, share-alike), so we cite it and cross-check our flows against it
+- **[Big Ass Data Broker Opt-Out List](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List)** by [Yael Grauer](https://yaelwrites.com/) is the best volunteer-maintained
+  guide. It is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial, attribution, share-alike), so we cite it and cross-check our flows against it
   rather than copying its text into this repository.
 - **California DROP** ([privacy.ca.gov/drop](https://privacy.ca.gov/drop/)): since January 2026 a California resident can send one
   deletion request to every registered broker, and brokers have had to process requests since August 2026. It needs state identity

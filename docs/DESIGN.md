@@ -49,7 +49,7 @@ The direct list also includes the Do Not Call registry and about fifty per-state
 Four sources extend the seed list beyond EasyOptOuts:
 
 - **California Data Broker Registry:** 581 registered brokers as of [June 2026](https://privacy.ca.gov/2026/06/privacy-momentum-builds-300000-californians-sign-up-for-drop-as-registered-data-brokers-hit-a-record-high/). Authoritative, but most entries run no public site.
-- **[Big Ass Data Broker Opt-Out List](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List)**** (BADBOOL):** roughly 55 sites, prioritized, with notes on each friction point. It is licensed CC BY-NC-SA, so use it as research and write our own step definitions rather than copying its text into the repo.
+- **[Big Ass Data Broker Opt-Out List](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List)** (BADBOOL) by [Yael Grauer](https://yaelwrites.com/): roughly 55 sites, prioritized, with notes on each friction point. It is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), so use it as research and write our own step definitions rather than copying its text into the repo.
 - **[Optery's directory](https://www.optery.com/opterys-open-source-data-broker-directory-is-now-live-on-github/)****:** 640+ brokers; check the repo's license before importing.
 - **California DROP:** a single state-run request to all registered brokers, [live since January 2026](https://cppa.ca.gov/data_brokers), with processing required from August 1, 2026. It only helps California residents, so the tool should link to it and not replace it.
 

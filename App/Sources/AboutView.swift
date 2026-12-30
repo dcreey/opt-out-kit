@@ -63,6 +63,8 @@ struct AboutView: View {
                     Link("github.com/dcreey/opt-out-kit", destination: AppInfo.repoURL).accessibilityIdentifier("about-repo")
                     Text("The repository holds the app, a file for every broker with how its opt-out works, the scripts that fill in each form, and the tests that check them. MIT licence: free to read, copy and change.")
                     Link("ZIP code places: GeoNames data, CC BY 4.0", destination: URL(string: "https://www.geonames.org")!)
+                    Link("Manual opt-out guide: Yael Grauer's BADBOOL, CC BY-NC-SA 4.0", destination: URL(string: "https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List")!)
+                        .accessibilityIdentifier("about-badbool")
                 }
                 // The California DROP link only matters to someone who chose California.
                 if model.showsCaliforniaDrop {

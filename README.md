@@ -32,3 +32,5 @@ Contributing: [AGENTS.md](AGENTS.md), [docs/PRINCIPLES.md](docs/PRINCIPLES.md), 
 ## Credits and license
 
 [MIT](LICENSE). ZIP code places: GeoNames (geonames.org, CC BY 4.0). Broker data is compiled from public pages and registries; each site's name and marks belong to it.
+
+For a volunteer-maintained manual opt-out guide, see the [Big Ass Data Broker Opt-Out List](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List) by [Yael Grauer](https://yaelwrites.com/) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Exnay's broker directory is compiled separately from public registries and live opt-out pages.
