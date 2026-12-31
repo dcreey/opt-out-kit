@@ -98,48 +98,6 @@ struct SitesView: View {
             .coach(.sites)
         }
     }
-
-    private func directoryRow(_ e: DirectoryEntry) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(e.domain).font(.headline)
-                Text(model.method(for: e).reason).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                let n = model.sites.familySize(of: e)
-                if n > 1 { Text("Shares one opt-out with \(n - 1) other sites").font(.caption).foregroundStyle(.blue) }
-                if let note = platformNote(for: e) { Text(note).font(.caption).foregroundStyle(.teal) }
-                if model.activeIssue(for: e.id) != nil { Text("Marked as not working").font(.caption).foregroundStyle(.red) }
-            }
-            Spacer()
-        }
-    }
-
-    /// "Covered by California DROP until Jan 20" once the person has submitted it, else a hint that one request would cover this site.
-    private func platformNote(for entry: DirectoryEntry) -> String? {
-        guard let cover = model.platformCover(for: entry) else { return nil }
-        let likely = cover.coverage.match == .name
-        if let until = cover.until, until > Date() {
-            return likely ? Loc.f("Probably covered by %@ until %@", cover.platform.shortName, Loc.date(until))
-                          : Loc.f("Covered by %@ until %@", cover.platform.shortName, Loc.date(until))
-        }
-        guard cover.until == nil else { return nil }
-        return likely ? Loc.f("Probably also covered by %@: one request reaches this site", cover.platform.shortName)
-                      : Loc.f("Also covered by %@: one request reaches this site", cover.platform.shortName)
-    }
-
-    private func row(_ broker: Broker) -> some View {
-        let summary = model.household.summary(for: broker)
-        return IconRow(icon: summary.symbol, tint: summary.color, spacing: 2) {
-                Text(broker.name).font(.headline)
-                Text(summary.label).font(.caption).foregroundStyle(summary.color)
-                if let covers = broker.covers, !covers.isEmpty {
-                    Text("Clears \(covers.count) sites").font(.caption).foregroundStyle(.secondary)
-                }
-                if let e = Directory.entry(for: broker, in: model.directory), let note = platformNote(for: e) {
-                    Text(note).font(.caption).foregroundStyle(.teal)
-                }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 /// Details about one site: what it is, what it needs, and where each person stands.
@@ -345,7 +303,6 @@ struct DirectoryInfoView: View {
     @State private var guided = Set<String>()
     @State private var healing = false
     @State private var copied = false
-    private var resolvedEntry: DirectoryEntry { model.resolved(entry) }
     private var subtitle: String {
         switch model.method(for: entry).method {
         case .automatic: return Loc.t("We fill in the form and send it")

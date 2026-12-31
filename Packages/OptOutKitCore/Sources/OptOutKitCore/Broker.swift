@@ -65,7 +65,7 @@ public struct Step: Codable, Equatable, Sendable {
     public var needsConfirm: Bool { confirm ?? false }
 }
 
-public struct Broker: Codable, Equatable, Identifiable, Sendable {
+public struct Broker: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var id: String
     public var name: String
     public var tier: Tier
@@ -95,4 +95,5 @@ public struct Broker: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var isVerified: Bool { verified != nil }
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

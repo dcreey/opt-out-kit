@@ -36,6 +36,14 @@ public enum SealedStore {
         let box = try AES.GCM.SealedBox(combined: sealed.dropFirst(header.count))
         return try AES.GCM.open(box, using: key, authenticating: header)
     }
+
+    static func sealJSON<T: Encodable>(_ value: T, key: SymmetricKey) throws -> Data {
+        try seal(JSONEncoder().encode(value), key: key)
+    }
+
+    static func openJSON<T: Decodable>(_ type: T.Type, from sealed: Data, key: SymmetricKey) throws -> T {
+        try JSONDecoder().decode(type, from: try open(sealed, key: key))
+    }
 }
 
 /// Supplies the encryption key. The app backs this with the Keychain; tests use a fixed key.
@@ -50,7 +58,7 @@ public struct FixedKey: KeyProviding {
 }
 
 /// The whole household as one sealed row of the app's database (`UserDatabase`). Nothing is written in plaintext.
-public struct HouseholdStore {
+public struct HouseholdStore: @unchecked Sendable {
     public let database: UserDatabase
     private let keys: KeyProviding
     private let legacy: UserDatabase.LegacyFiles?
@@ -73,14 +81,13 @@ public struct HouseholdStore {
     public func load() throws -> Household? {
         try moveLegacy()
         guard let sealed = try database.get(.household) else { return nil }
-        let plain = try SealedStore.open(sealed, key: keys.key())
-        return try JSONDecoder().decode(Household.self, from: plain)
+        return try SealedStore.openJSON(Household.self, from: sealed, key: keys.key())
     }
 
     public func save(_ household: Household) throws {
         // A household still in the old file is moved first: saving over it would lose it.
         try moveLegacy()
-        try database.put(.household, try SealedStore.seal(JSONEncoder().encode(household), key: keys.key()))
+        try database.put(.household, try SealedStore.sealJSON(household, key: keys.key()))
     }
 
     public func erase() throws { try database.delete(.household) }

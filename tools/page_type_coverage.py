@@ -121,11 +121,16 @@ def render():
     return '\n'.join(out) + '\n', covered
 
 
+def _read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
 def check_files():
     problems = []
     pages = {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(ROOT, 'fixtures', 'pages', '*.html'))}
     sites = {os.path.basename(p)[3:-4].rsplit('_', 1)[0] for p in glob.glob(os.path.join(ROOT, 'fixtures', 'sites', 'fx_*.yml'))}
-    source = ''.join(open(p, encoding='utf-8').read() for p in glob.glob(os.path.join(ROOT, 'AppUITests', '*.swift')))
+    source = ''.join(_read(p) for p in glob.glob(os.path.join(ROOT, 'AppUITests', '*.swift')))
     for name, _, kinds, tests, _ in KINDS:
         for k in kinds:
             if k not in pages or k not in sites:
@@ -139,12 +144,13 @@ def check_files():
 def main():
     text, _ = render()
     if '--write' in sys.argv:
-        open(DOC, 'w', encoding='utf-8').write(text)
+        with open(DOC, 'w', encoding='utf-8') as f:
+            f.write(text)
         print('wrote', DOC)
         return 0
     if '--check' in sys.argv:
         problems = check_files()
-        if not os.path.exists(DOC) or open(DOC, encoding='utf-8').read() != text:
+        if not os.path.exists(DOC) or _read(DOC) != text:
             problems.append('docs/PAGE-TYPES.md is out of date: run tools/page_type_coverage.py --write')
         for p in problems:
             print(p)

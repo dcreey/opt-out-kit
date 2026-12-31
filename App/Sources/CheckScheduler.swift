@@ -27,13 +27,11 @@ enum CheckScheduler {
     /// catches up whenever it is opened (see OptOutKitApp), which is the reliable path.
     static func registerAutomation(model: AppModel) {
         // When iOS ends a scheduled task, a run it started stops after the site in progress and waits for the person ("Carry on?").
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: scanTaskID, using: nil) { task in
-            let work = Task { @MainActor in await model.runDueAutomation(); task.setTaskCompleted(success: true) }
-            task.expirationHandler = { Task { @MainActor in model.scheduledTaskEnded() }; work.cancel() }
-        }
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: optOutTaskID, using: nil) { task in
-            let work = Task { @MainActor in await model.runDueAutomation(); task.setTaskCompleted(success: true) }
-            task.expirationHandler = { Task { @MainActor in model.scheduledTaskEnded() }; work.cancel() }
+        for id in [scanTaskID, optOutTaskID] {
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: nil) { task in
+                let work = Task { @MainActor in await model.runDueAutomation(); task.setTaskCompleted(success: true) }
+                task.expirationHandler = { Task { @MainActor in model.scheduledTaskEnded() }; work.cancel() }
+            }
         }
     }
 
@@ -57,10 +55,8 @@ enum CheckScheduler {
         var parts: [String] = []
         if sent > 0 { parts.append("sent \(sent) opt-out request\(sent == 1 ? "" : "s")") }
         if needYou > 0 { parts.append("\(needYou) site\(needYou == 1 ? " needs" : "s need") you") }
-        let content = UNMutableNotificationContent()
-        content.title = "Exnay"
-        content.body = parts.joined(separator: ", ").prefix(1).uppercased() + parts.joined(separator: ", ").dropFirst()
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        let line = parts.joined(separator: ", ")
+        postNotification(body: line.prefix(1).uppercased() + line.dropFirst())
     }
 
     /// A run was cut off by the app leaving the front: ask iOS to give it time again soon. Best effort; opening the app is what reliably resumes it.
@@ -73,10 +69,7 @@ enum CheckScheduler {
 
     /// Generic on purpose: no site names on the lock screen.
     static func notifyPaused() {
-        let content = UNMutableNotificationContent()
-        content.title = "Exnay"
-        content.body = "Your opt-out run is paused. Open Exnay to carry on where it stopped."
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "optout-paused", content: content, trigger: nil))
+        postNotification(id: "optout-paused", body: "Your opt-out run is paused. Open Exnay to carry on where it stopped.")
     }
 
     static func schedule(after seconds: TimeInterval = 6 * 3600) {
@@ -98,11 +91,14 @@ enum CheckScheduler {
         var parts: [String] = []
         if verified > 0 { parts.append("\(verified) opt-out\(verified == 1 ? "" : "s") confirmed") }
         if relisted > 0 { parts.append("\(relisted) listing\(relisted == 1 ? "" : "s") back online") }
+        postNotification(body: parts.joined(separator: ", "))
+    }
+
+    private static func postNotification(id: String = UUID().uuidString, body: String) {
         let content = UNMutableNotificationContent()
         content.title = "Exnay"
-        content.body = parts.joined(separator: ", ")
-        UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        content.body = body
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
 

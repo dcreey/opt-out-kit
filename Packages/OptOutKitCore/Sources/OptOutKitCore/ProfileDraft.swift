@@ -13,20 +13,20 @@ public struct ProfileDraft: Codable, Equatable, Sendable {
     }
 }
 
-public struct ProfileDraftStore {
+public struct ProfileDraftStore: @unchecked Sendable {
     private let database: UserDatabase
     private let keys: KeyProviding
     public init(database: UserDatabase, keys: KeyProviding) { self.database = database; self.keys = keys }
 
     /// Readable after the first unlock (the database's data protection), so a write as the phone locks still lands.
     public func save(_ draft: ProfileDraft) throws {
-        try database.put(.draft, try SealedStore.seal(JSONEncoder().encode(draft), key: keys.key()))
+        try database.put(.draft, try SealedStore.sealJSON(draft, key: keys.key()))
     }
 
     /// The saved draft, or nil when there is none or it cannot be read (a draft is never worth stopping the app for).
     public func load() -> ProfileDraft? {
-        guard let sealed = (try? database.get(.draft)) ?? nil, let plain = try? SealedStore.open(sealed, key: keys.key()) else { return nil }
-        return try? JSONDecoder().decode(ProfileDraft.self, from: plain)
+        guard let sealed = (try? database.get(.draft)) ?? nil else { return nil }
+        return try? SealedStore.openJSON(ProfileDraft.self, from: sealed, key: keys.key())
     }
 
     public func clear() { try? database.delete(.draft) }

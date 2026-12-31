@@ -284,7 +284,7 @@ struct LinkFillerView: View {
         let c = model.checkLink(url)
         switch c {
         case .unknown, .shared: choosing = PendingLink(url: url, check: c)          // not guessed: the person says which site it is
-        case .known(_, _, let done?, _) where done != nil: asking = (url, c)
+        case .known(_, _, _?, _): asking = (url, c)
         default: open(url, c)
         }
     }
@@ -299,7 +299,7 @@ struct LinkFillerView: View {
             return
         }
         let trusted = LinkCheck.verifies(url, for: entry)
-        if case .known(_, _, let done?, _) = c, done != nil, trusted { asking = (url, c); return }
+        if case .known(_, _, _?, _) = c, trusted { asking = (url, c); return }
         open(url, c, fill: trusted, picked: true, trusted: trusted)
     }
 

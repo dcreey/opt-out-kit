@@ -1,7 +1,7 @@
 import Foundation
 
 /// One thing the person (or the app) does that handles one or more sites. A request that reaches many sites is one task.
-public struct PlanTask: Identifiable, Equatable, Sendable {
+public struct PlanTask: Identifiable, Equatable, Hashable, Sendable {
     public enum Kind: Equatable, Sendable {
         case platform(String)      // an official one-request service, by platform id
         case flow(String)          // a hand-written walkthrough, by broker id
@@ -29,6 +29,7 @@ public struct PlanTask: Identifiable, Equatable, Sendable {
     }
     public var siteCount: Int { domains.count }
     public var isShared: Bool { domains.count > 1 }
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// A step in the person's plan: an official service, or one of the ways we do the rest.

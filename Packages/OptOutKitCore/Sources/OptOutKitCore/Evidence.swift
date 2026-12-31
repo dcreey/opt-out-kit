@@ -4,7 +4,7 @@ import Foundation
 /// Screenshots of what each site showed when an automatic opt-out finished, kept sealed with the household's key (they can show the
 /// person's name and address), as rows of the app's database (`UserDatabase`). The latest one per person and site is kept; the person reviews them to confirm
 /// what happened.
-public struct EvidenceStore: Sendable {
+public struct EvidenceStore: @unchecked Sendable {
     private let database: UserDatabase
     private let keys: KeyProviding
 
@@ -27,11 +27,13 @@ public struct EvidenceStore: Sendable {
     private func key(person: UUID, site: String) throws -> String { Self.rowKey(person: person.uuidString, site: site, key: try keys.key()) }
 
     public func save(_ jpeg: Data, person: UUID, site: String) throws {
-        try database.put(.evidence, key: try key(person: person, site: site), try SealedStore.seal(jpeg, key: keys.key()))      // written by runs while the phone is locked
+        let k = try keys.key()
+        try database.put(.evidence, key: Self.rowKey(person: person.uuidString, site: site, key: k), try SealedStore.seal(jpeg, key: k))      // written by runs while the phone is locked
     }
 
     public func load(person: UUID, site: String) -> Data? {
-        guard let k = try? keys.key(), let rowKey = try? key(person: person, site: site), let data = (try? database.get(.evidence, key: rowKey)) ?? nil else { return nil }
+        guard let k = try? keys.key(),
+              let data = (try? database.get(.evidence, key: Self.rowKey(person: person.uuidString, site: site, key: k))) ?? nil else { return nil }
         return try? SealedStore.open(data, key: k)
     }
 

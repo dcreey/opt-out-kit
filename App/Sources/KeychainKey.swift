@@ -68,6 +68,6 @@ struct KeychainKey: KeyProviding {
 /// The keys read this launch.
 private final class KeyCache: @unchecked Sendable {
     private let lock = NSLock(); private var keys: [String: SymmetricKey] = [:]
-    func get(_ id: String) -> SymmetricKey? { lock.lock(); defer { lock.unlock() }; return keys[id] }
-    func set(_ id: String, _ key: SymmetricKey) { lock.lock(); keys[id] = key; lock.unlock() }
+    func get(_ id: String) -> SymmetricKey? { lock.withLock { keys[id] } }
+    func set(_ id: String, _ key: SymmetricKey) { lock.withLock { keys[id] = key } }
 }

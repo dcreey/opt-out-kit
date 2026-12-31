@@ -121,7 +121,6 @@ struct VerifyQueueView: View {
     /// screenshot of what happened for a finished one.
     @ViewBuilder private var siteRows: some View {
         let byDomain = model.sites.byDomain
-        let attempts = model.progress.optOutAttempts
         let entries = domains.compactMap { byDomain[$0] }
         let finished = Set(entries.filter { $0.isHandled(model.progress) }.map(\.id))
         let ordered = entries.filter { !finished.contains($0.id) } + entries.filter { finished.contains($0.id) }

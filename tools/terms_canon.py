@@ -60,7 +60,3 @@ def paragraph_hash(canon):
 def substantial(text):
     return [p for p in (x.strip() for x in re.split(r"\n+", text)) if len(p.split()) >= MIN_WORDS]
 
-
-def paragraph_hashes(text, domain):
-    """Hashes of the substantial paragraphs of a document, for comparison against a reviewed set."""
-    return {paragraph_hash(canonical(p, domain)) for p in substantial(text)}
