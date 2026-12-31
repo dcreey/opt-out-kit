@@ -1,4 +1,5 @@
 import SwiftUI
+import AppTrackingTransparency
 import OptOutKitCore
 
 struct AboutView: View {

@@ -278,49 +278,8 @@ struct BrokerListView: View {
             .planDestinations()
         }
     }
-
-    private func platformRow(_ broker: Broker) -> some View {
-        let platform = model.platform(forWalkthrough: broker.id)
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(platform?.shortName ?? broker.name).font(.headline)
-                Text("Reaches \(platform?.registered ?? 0) registered brokers, \(broker.covers?.count ?? 0) of the sites in this app")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if model.progress.isDone(broker.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-        }
-    }
-
-    private func row(_ broker: Broker) -> some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(broker.name).font(.headline)
-                Text(broker.isVerified ? Loc.t("Opened for you") : Loc.t("Opened for you · unverified"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if model.progress.isDone(broker.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-        }
-    }
 }
 
-extension Broker: Hashable {
-    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
-}
-
-
-extension BrokerListView {
-    /// "Today: Advertising technology" when the day's batch is one kind of broker (it always is), else the plain title.
-    func goalTitle(_ goals: DailyGoals) -> String {
-        let names = goals.themes.compactMap { BrokerCategory(rawValue: $0)?.title }
-        var seen = Set<String>(); let unique = names.filter { seen.insert($0).inserted }
-        return unique.isEmpty ? Loc.t("Verify today's sites") : Loc.f("Today: %@", unique.joined(separator: ", "))
-    }
-}
-
-
-/// Why a day's batch is being chosen: the first of the day, or another batch after finishing.
 enum ChooserMode: String, Identifiable { case start, more; var id: String { rawValue } }
 
 
@@ -594,8 +553,6 @@ struct FollowUpExplainerView: View {
     }
 }
 
-
-extension BrokerCategory: Identifiable { public var id: String { rawValue } }
 
 /// Shown each time a day's kind of broker is chosen: who they are, why they matter today, and the best and worst a person can expect.
 struct KindBriefingView: View {

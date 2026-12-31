@@ -84,13 +84,13 @@ extension AppModel {
     /// archive built away from the main thread; the sealed screenshots are read here.
     func runExport(for person: Person, now: Date = Date()) async -> Data {
         let inputs = activityInputs(for: person, now: now)
-        let (rows, thisPeriod) = await Task.detached(priority: .userInitiated) { (AppModel.activityPage(inputs).rows, AppModel.periodPage(inputs)) }.value
-        let files = runExportFiles(for: person, rows: rows, thisPeriod: thisPeriod, now: now)
+        let (page, thisPeriod) = await Task.detached(priority: .userInitiated) { (AppModel.activityPage(inputs), AppModel.periodPage(inputs)) }.value
+        let files = runExportFiles(for: person, rows: page.rows, thisPeriod: thisPeriod, runCounts: page.runCounts, now: now)
         return await Task.detached(priority: .userInitiated) { StoredZip.make(files, date: now) }.value
     }
 
     /// The files of the export, in the archive's order: run.json, README.txt, then the screenshots.
-    func runExportFiles(for person: Person, rows: [ActivityRow], thisPeriod: [ActivityRow]? = nil, now: Date = Date()) -> [(name: String, data: Data)] {
+    func runExportFiles(for person: Person, rows: [ActivityRow], thisPeriod: [ActivityRow]? = nil, runCounts: [ActivityGroup: Int]? = nil, now: Date = Date()) -> [(name: String, data: Data)] {
         let progress = household.progress(for: person.id)
         let order = Dictionary(uniqueKeysWithValues: RunExport.groupOrder.enumerated().map { ($1, $0) })
         let sorted = rows.sorted { (order[$0.group] ?? 9, $0.domain) < (order[$1.group] ?? 9, $1.domain) }
@@ -114,10 +114,13 @@ extension AppModel {
         }
         let period = runPeriod(now: now)
         let counts = Dictionary(grouping: rows, by: \.group.rawValue).mapValues(\.count)
+        let fallbackInputs = (runCounts == nil || thisPeriod == nil) ? activityInputs(for: person, now: now) : nil
+        let countsThisRun = (runCounts ?? AppModel.activityPage(fallbackInputs!).runCounts).reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }
+        let countsThisPeriod = AppModel.groupCounts(thisPeriod ?? AppModel.periodPage(fallbackInputs!)).reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }
         let export = RunExport(app: "Exnay", build: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", exported: now,
                                runStarted: autoSettings.runStarted, lastRun: autoSettings.lastOptOut, periodStart: period?.start, periodEnd: period?.end,
-                               counts: counts, countsThisRun: AppModel.activityPage(activityInputs(for: person, now: now)).runCounts.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value },
-                               thisRunStarted: autoSettings.thisRunStarted, countsThisPeriod: AppModel.groupCounts(thisPeriod ?? AppModel.periodPage(activityInputs(for: person, now: now))).reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }, sites: listed, pausedAt: autoSettings.pausedAt, pauseReason: autoSettings.pauseReason,
+                               counts: counts, countsThisRun: countsThisRun,
+                               thisRunStarted: autoSettings.thisRunStarted, countsThisPeriod: countsThisPeriod, sites: listed, pausedAt: autoSettings.pausedAt, pauseReason: autoSettings.pauseReason,
                                log: currentRunLog().since(autoSettings.runStarted))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

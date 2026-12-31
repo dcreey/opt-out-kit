@@ -1,8 +1,10 @@
 import Foundation
 
 /// What kind of company a broker is. The ids match `category` in a directory entry's `about:` block (see `tools/describe_brokers.py`).
-public enum BrokerCategory: String, CaseIterable, Sendable {
+public enum BrokerCategory: String, CaseIterable, Identifiable, Sendable {
     case people_search, arrests, consumer_reporting, marketing_data, b2b, adtech, healthcare, financial, fraud_identity, real_estate, genealogy, lead_generation, political, recruiting, automotive, location_data, marketing_services, other
+
+    public var id: String { rawValue }
 
     public var title: String {
         switch self {

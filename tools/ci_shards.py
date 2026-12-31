@@ -31,7 +31,8 @@ def methods(directory):
     """Test classes in a folder of sources, with their test methods."""
     out = {}
     for path in sorted(glob.glob(os.path.join(directory, "*.swift"))):
-        src = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
         found = list(CLASS.finditer(src))
         for i, m in enumerate(found):
             end = found[i + 1].start() if i + 1 < len(found) else len(src)
@@ -134,13 +135,23 @@ def build_summary(text, cache="", folder=None):
     return f"::notice title=Build::{compiled} Swift files compiled (cache: {cache or '?'}){size}. Slowest: {top}"
 
 
+def _read_text(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
 def load_timings():
-    return json.load(open(TIMINGS)) if os.path.exists(TIMINGS) else {}
+    if not os.path.exists(TIMINGS): return {}
+    with open(TIMINGS, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def fetch_run(run_id, repo="dcreey/opt-out-kit"):
     """Reads every shard's timing notice from a finished run and merges it into tools/ci_timings.json."""
-    get = lambda url: json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})))
+    def get(url):
+        req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)
     jobs = get(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs?per_page=50")["jobs"]
     merged = load_timings(); found = 0
     for j in jobs:
@@ -148,7 +159,9 @@ def fetch_run(run_id, repo="dcreey/opt-out-kit"):
             if a.get("title") == "Shard timings":
                 merged.update(json.loads(a["message"])); found += 1
     if not found: sys.exit("no timing notices in that run")
-    json.dump(dict(sorted(merged.items())), open(TIMINGS, "w"), indent=1); open(TIMINGS, "a").write("\n")
+    with open(TIMINGS, "w", encoding="utf-8") as f:
+        json.dump(dict(sorted(merged.items())), f, indent=1)
+        f.write("\n")
     print(f"merged {found} shards' timings into {os.path.relpath(TIMINGS, ROOT)}")
 
 
@@ -161,9 +174,9 @@ def main():
     ap.add_argument("--build-summary"); ap.add_argument("--cache", default=""); ap.add_argument("--folder")
     ap.add_argument("--timings-from-log"); ap.add_argument("--failures-from-log"); ap.add_argument("--fetch-run")
     a = ap.parse_args()
-    if a.timings_from_log: print(json.dumps(timings_from_log(open(a.timings_from_log, errors="replace").read()), sort_keys=True, separators=(",", ":"))); return
-    if a.build_summary: print(build_summary(open(a.build_summary, errors="replace").read(), a.cache, a.folder)); return
-    if a.failures_from_log: print("\n".join(failures_from_log(open(a.failures_from_log, errors="replace").read()))); return
+    if a.timings_from_log: print(json.dumps(timings_from_log(_read_text(a.timings_from_log)), sort_keys=True, separators=(",", ":"))); return
+    if a.build_summary: print(build_summary(_read_text(a.build_summary), a.cache, a.folder)); return
+    if a.failures_from_log: print("\n".join(failures_from_log(_read_text(a.failures_from_log)))); return
     if a.fetch_run: fetch_run(a.fetch_run); return
     if not a.shards: sys.exit("--shards is required")
     weights = work(load_timings(), suites=set(a.suite) or None)

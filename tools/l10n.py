@@ -31,10 +31,25 @@ def string_at(s, i):
     raise ValueError("unterminated string")
 
 
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _dump_json(data, path):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+
+
 def scan_calls(paths):
     keys = {}
     for p in paths:
-        s = open(p).read()
+        s = _read(p)
         for m in CALL.finditer(s):
             try: _, key = string_at(s, m.end() - 1)
             except ValueError: continue
@@ -44,11 +59,11 @@ def scan_calls(paths):
 
 def swiftui_keys():
     """Keys Xcode extracts from SwiftUI literals, via the official localization export."""
-    out = tempfile.mkdtemp()
-    subprocess.run(["xcodebuild", "-exportLocalizations", "-localizationPath", out, "-project", "OptOutKit.xcodeproj", "-exportLanguage", "en"],
-                   check=True, capture_output=True)
-    f = glob.glob(os.path.join(out, "en.xcloc", "Localized Contents", "*.xliff"))[0]
-    text = open(f).read()
+    with tempfile.TemporaryDirectory() as out:
+        subprocess.run(["xcodebuild", "-exportLocalizations", "-localizationPath", out, "-project", "OptOutKit.xcodeproj", "-exportLanguage", "en"],
+                       check=True, capture_output=True)
+        f = glob.glob(os.path.join(out, "en.xcloc", "Localized Contents", "*.xliff"))[0]
+        text = _read(f)
     keys = {}
     for tid, src in re.findall(r'<trans-unit id="([^"]*)"[^>]*>\s*<source>(.*?)</source>', text, re.S):
         if tid.startswith("CFBundle") or tid in ("%@", "%lld"): continue
@@ -60,7 +75,7 @@ def swiftui_keys():
 def state_names():
     """US state names and the EU's name, which the app translates itself. Country names come from the system's region names."""
     # The state names as written: single-quoted in the hand-written YAML (.yamllint.yml), with '' for an apostrophe.
-    raw = re.findall(r"^    name: (.+?)\s*$", open("jurisdictions/us.yml").read(), re.M)
+    raw = re.findall(r"^    name: (.+?)\s*$", _read("jurisdictions/us.yml"), re.M)
     unq = lambda v: v[1:-1].replace("''", "'") if len(v) > 1 and v[0] == v[-1] == "'" else (v[1:-1] if len(v) > 1 and v[0] == v[-1] == '"' else v)
     names = {unq(v) for v in raw} | {"European Union", "General Data Protection Regulation (EU) 2016/679"}
     return {n: {"jurisdictions"} for n in names}
@@ -69,7 +84,7 @@ def state_names():
 def cmd_extract(a):
     app = scan_calls(glob.glob("App/Sources/*.swift") + glob.glob("Shared/AssistedRun/*.swift")); app.update({k: v | app.get(k, set()) for k, v in swiftui_keys().items()})
     core = scan_calls(glob.glob("Packages/OptOutKitCore/Sources/OptOutKitCore/*.swift")); core.update(state_names())
-    json.dump({"app": sorted(app), "core": sorted(core)}, open("l10n/keys.json", "w"), indent=1, ensure_ascii=False)
+    _dump_json({"app": sorted(app), "core": sorted(core)}, "l10n/keys.json")
     print(f"{len(app)} app strings, {len(core)} core strings, {len(set(app) | set(core))} distinct")
 
 
@@ -83,7 +98,7 @@ def load_translations():
     out = {}
     for lang in LANGS:
         path = f"l10n/{lang}.json"
-        out[lang] = json.load(open(path)) if os.path.exists(path) else {}
+        out[lang] = _load_json(path) if os.path.exists(path) else {}
     return out
 
 
@@ -100,14 +115,14 @@ def catalog(keys, tr):
 
 
 def cmd_build(a):
-    keys = json.load(open("l10n/keys.json")); tr = load_translations()
-    json.dump(catalog(keys["app"], tr), open(APP_CATALOG, "w"), indent=1, ensure_ascii=False)
-    json.dump(catalog(keys["core"], tr), open(CORE_CATALOG, "w"), indent=1, ensure_ascii=False)
+    keys = _load_json("l10n/keys.json"); tr = load_translations()
+    _dump_json(catalog(keys["app"], tr), APP_CATALOG)
+    _dump_json(catalog(keys["core"], tr), CORE_CATALOG)
     print("wrote", APP_CATALOG, "and", CORE_CATALOG)
 
 
 def cmd_check(a):
-    keys = json.load(open("l10n/keys.json")); tr = load_translations()
+    keys = _load_json("l10n/keys.json"); tr = load_translations()
     allkeys = sorted(set(keys["app"]) | set(keys["core"]))
     bad = 0
     for lang in LANGS:

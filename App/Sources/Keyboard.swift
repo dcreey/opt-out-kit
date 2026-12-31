@@ -20,10 +20,14 @@ enum Keyboard {
         // Kept for the app's whole life (the overlay is shared and never goes away), so they are never removed.
         observers = [center.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { note in
             guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
-            let screen = UIScreen.main.bounds
-            if end.minY >= screen.height - 1 || end.height < 100 { HideKeyboardButton.shared.hide() } else { HideKeyboardButton.shared.show(above: end.minY) }
+            MainActor.assumeIsolated {
+                let screen = UIScreen.main.bounds
+                if end.minY >= screen.height - 1 || end.height < 100 { HideKeyboardButton.shared.hide() } else { HideKeyboardButton.shared.show(above: end.minY) }
+            }
         },
-        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in HideKeyboardButton.shared.hide() }]
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { HideKeyboardButton.shared.hide() }
+        }]
     }
 }
 

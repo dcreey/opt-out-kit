@@ -162,10 +162,6 @@ struct PersonEditorView: View {
         }
     }
 
-    private var sharedEmailsForPerson: Set<String> {
-        model.sharedEmails.intersection(Set(person.emails.map { $0.lowercased() }))
-    }
-
     // MARK: Required details
 
     /// Index of the legal name entry, creating it first if the profile has none (older profiles may not).

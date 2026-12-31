@@ -138,7 +138,7 @@ public struct OptOutLinkFinder: Sendable {
 
     /// `deadline`: no page is opened after it (an automatic run looks for moved links after its sites and must not stand still: build 65 spent four
     /// minutes here with Stop not working). A page that does not load counts toward `maxPages` too, so a site that answers nothing is not tried at every guess.
-    public func find(from home: URL, deadline: Date? = nil, now: @Sendable () -> Date = Date.init) async -> FinderResult {
+    public func find(from home: URL, deadline: Date? = nil, now: @Sendable () -> Date = { Date() }) async -> FinderResult {
         var queue: [Candidate] = [Candidate(priority: 0, depth: 0, url: home, trail: [home])]
         var seen: Set<String> = [home.absoluteString]
         for path in LinkRules.guessPaths {
@@ -163,7 +163,7 @@ public struct OptOutLinkFinder: Sendable {
             guard next.depth < maxDepth else { continue }
             for link in page.links {
                 let href = link.href.absoluteString.components(separatedBy: "#")[0]
-                guard href.hasPrefix("http"), !["mailto:", "javascript:", "tel:"].contains(where: href.hasPrefix) else { continue }
+                guard href.hasPrefix("http") else { continue }
                 let score = LinkRules.score(href: href, text: link.text)
                 let sameSite = LinkRules.registrable(link.href.host) == ownDomain
                 if score <= 0 || (!sameSite && score < 8) || LinkRules.notAFamily.contains(where: href.contains) { continue }

@@ -50,14 +50,8 @@ public final class UserDatabase: @unchecked Sendable {
         do {
             // Opening a file that is already there changes nothing in it (even setting auto_vacuum again rewrites the header, so it is set only on a new file):
             // a household that could not be read is never touched, not even by being opened.
-            var pages: Int64 = 0
-            var stmt: OpaquePointer?
-            if sqlite3_prepare_v2(opened, "PRAGMA page_count", -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW { pages = sqlite3_column_int64(stmt, 0) }
-            sqlite3_finalize(stmt)
-            if pages == 0 { try Self.exec(opened, "PRAGMA auto_vacuum = FULL; PRAGMA user_version = \(Self.schemaVersion)") }
-            var version: Int32 = 0
-            if sqlite3_prepare_v2(opened, "PRAGMA user_version", -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW { version = sqlite3_column_int(stmt, 0) }
-            sqlite3_finalize(stmt)
+            if Self.pragmaInt64(opened, "page_count") == 0 { try Self.exec(opened, "PRAGMA auto_vacuum = FULL; PRAGMA user_version = \(Self.schemaVersion)") }
+            let version = Int32(Self.pragmaInt64(opened, "user_version"))
             guard version <= Self.schemaVersion else { throw DatabaseError.sqlite("the database is of a newer layout (\(version)) than this build reads (\(Self.schemaVersion))") }
             sqlite3_busy_timeout(opened, 5000)          // the household and the preferences share the file: wait for each other instead of failing
             try Self.exec(opened, "PRAGMA secure_delete = ON; PRAGMA synchronous = FULL;")
@@ -75,6 +69,13 @@ public final class UserDatabase: @unchecked Sendable {
         let errno = db.map { sqlite3_system_errno($0) } ?? 0
         if errno == EPERM || errno == EACCES || rc == SQLITE_PERM || rc == SQLITE_AUTH { return StorageError.locked }
         return DatabaseError.sqlite(db.map { String(cString: sqlite3_errmsg($0)) } ?? "SQLite error \(rc)")
+    }
+
+    private static func pragmaInt64(_ db: OpaquePointer, _ name: String) -> Int64 {
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "PRAGMA \(name)", -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW else { return 0 }
+        return sqlite3_column_int64(stmt, 0)
     }
 
     private static func exec(_ db: OpaquePointer, _ sql: String) throws {
@@ -173,9 +174,7 @@ public final class UserDatabase: @unchecked Sendable {
     /// `StorageError.locked`, so nothing is saved over a household that was not read; the move is tried again at the next unlock. When both the file and a row
     /// exist (an earlier move stopped half way, or an older build was run in between) the newer one is kept.
     public func importLegacy(_ legacy: LegacyFiles, evidenceKey: (_ person: String, _ site: String) throws -> String) throws {
-        lock.lock()
-        if legacyImported { lock.unlock(); return }
-        lock.unlock()
+        guard !lock.withLock({ legacyImported }) else { return }
         let fm = FileManager.default
         func move(_ file: URL, kind: Kind, key: String) throws {
             guard fm.fileExists(atPath: file.path) else { return }
@@ -203,6 +202,6 @@ public final class UserDatabase: @unchecked Sendable {
             }
             if ((try? fm.contentsOfDirectory(atPath: legacy.evidence.path)) ?? ["x"]).isEmpty { try? fm.removeItem(at: legacy.evidence) }
         }
-        lock.lock(); legacyImported = true; lock.unlock()
+        lock.withLock { legacyImported = true }
     }
 }

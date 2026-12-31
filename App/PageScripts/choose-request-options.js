@@ -2,16 +2,17 @@
   var f=document.querySelector('[data-ook-form="'+token+'"]'); if(!f) return JSON.stringify({chosen:0,unresolved:[]});
   //#include ownership
   //#include bot-trap
+  var labelFor=function(e){return e.id?document.querySelector('label[for="'+CSS.escape(e.id)+'"]'):null;};
   var label=function(e){var t='';
-    if(e.id){var l=document.querySelector('label[for="'+e.id+'"]'); if(l) t=l.innerText;}
+    var l=labelFor(e); if(l) t=l.innerText;
     if(!t){var p=e.closest('label'); if(p) t=p.innerText;}
     if(!t){var lb=e.getAttribute('aria-labelledby'); if(lb) t=lb.split(/\s+/).map(function(id){var n=document.getElementById(id); return n?n.innerText:'';}).join(' ');}
     if(!t) t=e.getAttribute('aria-label')||e.getAttribute('value')||'';
     if(!t&&e.nextSibling&&e.nextSibling.textContent) t=e.nextSibling.textContent;
     return t.replace(/\s+/g,' ').trim();};
-  var title=function(e){var t=''; if(e.id){var l=document.querySelector('label[for="'+e.id+'"]'); if(l) t=l.innerText;}
+  var title=function(e){var l=labelFor(e), t=l?l.innerText:'';
     if(!t){var p=e.closest('label'); if(p) t=p.innerText;} return (t||'').split(/\n/)[0].trim().slice(0,80);};
-  var self=/\b(myself|me|my own|individual|consumer|resident|myself)\b/i, notSelf=/deceased|authori[sz]ed|agent|behalf|represent|business|company|employee|minor|child|another|someone else|other (person|individual|people)|third.party/i;
+  var self=/\b(myself|me|my own|individual|consumer|resident)\b/i, notSelf=/deceased|authori[sz]ed|agent|behalf|represent|business|company|employee|minor|child|another|someone else|other (person|individual|people)|third.party/i;
   var yes=/opt.?out|do not sell|don.?t sell|do not share|targeted advertis|cross-context|profil|delete|deletion|remove|eras(e|ure)|unsubscribe|limit the use/i;
   var no=/opt.?in|\baccess\b|know|correct|portab|copy of|subscribe\b(?!.*(out|unsub))|newsletter|receive/i;
   var optOutWord=/opt.?out|unsubscribe|do not sell|do not share/i, optInWord=/opt.?in|receive|sign me up/i;
@@ -20,6 +21,7 @@
   var yesOrOptOut=function(t){return (yes.test(t)&&!no.test(t))||(optOutWord.test(t)&&!optInWord.test(t));};
   var isDecl=function(t){return ownerOK&&selfDecl.test(t)&&!notDecl.test(t);};
   var chosen=0, unresolved=[];
+  var check=function(el){markAuto(el); el.click(); if(!el.checked){el.checked=true; el.dispatchEvent(new Event('change',{bubbles:true}));} chosen++;};
   var groups={};
   // Radios with no name (HubSpot's newer forms: datatowin.com's "Myself / Another Individual") are one question when they share a box: judged one by one,
   // each was chosen and the last one clicked ("Another Individual") won.
@@ -40,12 +42,12 @@
     if(rs.some(touched)||rs.some(autoDone)) return;
     // A choice of device ID types (GAID is Android's, IDFA is this phone's): this is an iPhone.
     var idfa=rs.filter(function(r){return /\bidfa\b/i.test(label(r));})[0];
-    if(idfa){ if(!idfa.checked){markAuto(idfa); idfa.click(); if(!idfa.checked){idfa.checked=true; idfa.dispatchEvent(new Event('change',{bubbles:true}));} chosen++;} return; }
+    if(idfa){ if(!idfa.checked) check(idfa); return; }
     // A choice of which identifier to give (privacy.sojern.com: Cookie, Mobile, Email, IP Address): the email, which the app has; the others belong to a device.
     var idKinds=rs.filter(function(r){return /^\s*(cookie|mobile|e-?mail|ip address|device id|maid)\b/i.test(label(r));}).length;
     var byEmail=idKinds>=3&&rs.filter(function(r){return /^\s*e-?mail\b/i.test(label(r));})[0];
-    if(byEmail){ if(!byEmail.checked){markAuto(byEmail); byEmail.click(); if(!byEmail.checked){byEmail.checked=true; byEmail.dispatchEvent(new Event('change',{bubbles:true}));} chosen++;} return; }
-    if(rm&&!rm.checked){markAuto(rm); rm.click(); if(!rm.checked){rm.checked=true; rm.dispatchEvent(new Event('change',{bubbles:true}));} chosen++; return;}
+    if(byEmail){ if(!byEmail.checked) check(byEmail); return; }
+    if(rm&&!rm.checked){ check(rm); return; }
     if(rs.some(function(r){return r.checked;})) return;
     var pick=null;
     // "Are you an authorized agent / acting on behalf of someone?": the person is asking for themselves, so the answer is No.
@@ -55,17 +57,16 @@
     // (Not a request choice: "Know what you hold about me" says "me" too, and was picked here ahead of the opt-out beside it.)
     for(var i=0;i<rs.length&&!pick;i++){var t=label(rs[i]); if(self.test(t)&&!notSelf.test(t)&&!yes.test(t)&&!no.test(t)) pick=rs[i];}
     // "Remove my information" (a person-search site taking a listing off) beats a plain "do not sell" choice beside it: it is the stronger opt-out.
-    for(var i=0;i<rs.length&&!pick;i++){var ti=title(rs[i]); if(/\b(remov|delet|eras)\w*\b.{0,12}\b(my|me)\b.{0,12}\b(info|information|record|records|listing|profile|data)\b/i.test(ti)) pick=rs[i];}
+    for(var i=0;i<rs.length&&!pick;i++){if(removal.test(title(rs[i]))) pick=rs[i];}
     for(var i=0;i<rs.length&&!pick;i++){var t=label(rs[i]); if(yesOrOptOut(t)||isDecl(t)) pick=rs[i];}
-    if(pick){markAuto(pick); pick.click(); if(!pick.checked){pick.checked=true; pick.dispatchEvent(new Event('change',{bubbles:true}));} chosen++;}
+    if(pick){ check(pick); }
     else if(rs.some(function(r){return r.required;})) unresolved.push(label(rs[0])||k);});
   f.querySelectorAll('input[type=checkbox]').forEach(function(c){var t=label(c);
     if(c.checked||!t||touched(c)||autoDone(c)||botTrap(c)) return;
     // "I am submitting this request for myself" (next to "...on behalf of someone else"): the person is asking for themselves.
-    if(/\b(for )?myself\b|\bfor me\b|\bmy own\b/i.test(t)&&!notSelf.test(t)){markAuto(c); c.click(); if(!c.checked){c.checked=true; c.dispatchEvent(new Event('change',{bubbles:true}));} chosen++; return;}
-    if(yesOrOptOut(t)||isDecl(t)){markAuto(c); c.click(); if(!c.checked){c.checked=true; c.dispatchEvent(new Event('change',{bubbles:true}));} chosen++;}});
+    if((/\b(for )?myself\b|\bfor me\b|\bmy own\b/i.test(t)&&!notSelf.test(t))||yesOrOptOut(t)||isDecl(t)) check(c);});
   f.querySelectorAll('select').forEach(function(s){if(botTrap(s)) return;
-    var lf=s.id?document.querySelector('label[for="'+s.id+'"]'):null;
+    var lf=labelFor(s);
     var l=((s.name||'')+' '+(s.getAttribute('aria-label')||'')+' '+(lf?lf.innerText:'')).toLowerCase();
     var near=(s.closest('div')?s.closest('div').innerText:'').toLowerCase().slice(0,120);
     // A menu of states or countries is filled by value; a request-type menu that merely sits near the word "state" is not one.

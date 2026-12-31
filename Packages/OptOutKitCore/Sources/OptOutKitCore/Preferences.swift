@@ -49,9 +49,9 @@ public final class MemoryPreferences: Preferences, @unchecked Sendable {
     private var values: [String: Any] = [:]
     private let lock = NSLock()
     public init() {}
-    public func object(forKey key: String) -> Any? { lock.lock(); defer { lock.unlock() }; return values[key] }
-    public func set(_ value: Any?, forKey key: String) { lock.lock(); values[key] = value; lock.unlock() }
-    public func removeObject(forKey key: String) { lock.lock(); values[key] = nil; lock.unlock() }
+    public func object(forKey key: String) -> Any? { lock.withLock { values[key] } }
+    public func set(_ value: Any?, forKey key: String) { lock.withLock { values[key] = value } }
+    public func removeObject(forKey key: String) { lock.withLock { values[key] = nil } }
 }
 
 /// The preferences as rows of the app's database (`UserDatabase`, kind `setting`): all read once into memory, every change written through. A value is any
@@ -75,26 +75,30 @@ public final class StoredPreferences: Preferences, @unchecked Sendable {
 
     /// Reads every stored preference (once the database can be opened) and writes the ones set before that. Safe to call again.
     public func reload() {
-        lock.lock(); defer { lock.unlock() }
-        guard let rows = try? database.all(.setting) else { return }
-        for (key, body) in rows where !unsaved.contains(key) {
-            if let list = (try? PropertyListSerialization.propertyList(from: body, format: nil)) as? [Any], let value = list.first { values[key] = value }
+        lock.withLock {
+            guard let rows = try? database.all(.setting) else { return }
+            for (key, body) in rows where !unsaved.contains(key) {
+                if let list = (try? PropertyListSerialization.propertyList(from: body, format: nil)) as? [Any], let value = list.first { values[key] = value }
+            }
+            loaded = true
+            for key in Array(unsaved) {
+                if values[key] == nil { remove(key) } else { write(key) }
+            }
         }
-        loaded = true
-        for key in unsaved { write(key) }
     }
 
-    public func object(forKey key: String) -> Any? { lock.lock(); defer { lock.unlock() }; return values[key] }
+    public func object(forKey key: String) -> Any? { lock.withLock { values[key] } }
 
     public func set(_ value: Any?, forKey key: String) {
-        lock.lock(); defer { lock.unlock() }
-        guard let value else { remove(key); return }
-        guard PropertyListSerialization.propertyList(value, isValidFor: .binary) else { assertionFailure("preference \(key) is not a property-list value"); return }
-        values[key] = value
-        write(key)
+        lock.withLock {
+            guard let value else { remove(key); return }
+            guard PropertyListSerialization.propertyList(value, isValidFor: .binary) else { assertionFailure("preference \(key) is not a property-list value"); return }
+            values[key] = value
+            write(key)
+        }
     }
 
-    public func removeObject(forKey key: String) { lock.lock(); defer { lock.unlock() }; remove(key) }
+    public func removeObject(forKey key: String) { lock.withLock { remove(key) } }
 
     private func remove(_ key: String) {
         values[key] = nil
@@ -118,7 +122,7 @@ public final class StoredPreferences: Preferences, @unchecked Sendable {
         guard let domain, let old = defaults.persistentDomain(forName: domain) else { return 0 }
         var moved = 0
         for (key, value) in old where !key.hasPrefix("Apple") && !key.hasPrefix("NS") && !key.hasPrefix("com.apple") && !key.hasPrefix("AK") {
-            lock.lock(); let present = values[key] != nil; lock.unlock()
+            let present = lock.withLock { values[key] != nil }
             if !present {
                 guard PropertyListSerialization.propertyList(value, isValidFor: .binary) else { continue }
                 set(value, forKey: key)
@@ -130,5 +134,5 @@ public final class StoredPreferences: Preferences, @unchecked Sendable {
         return moved
     }
 
-    private func unsavedContains(_ key: String) -> Bool { lock.lock(); defer { lock.unlock() }; return unsaved.contains(key) }
+    private func unsavedContains(_ key: String) -> Bool { lock.withLock { unsaved.contains(key) } }
 }

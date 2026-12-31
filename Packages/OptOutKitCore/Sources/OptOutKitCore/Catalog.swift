@@ -62,10 +62,10 @@ public enum Catalog {
     /// Opens the catalog at `url` read-only for the rest of the run (replacing a catalog opened before: tests do).
     public static func use(_ url: URL) throws {
         let handle = try withDatabase(url, keepOpen: true) { Handle(db: $0) }
-        sharedLock.lock(); shared = handle; sharedLock.unlock()
+        sharedLock.withLock { shared = handle }
     }
 
-    private static var handle: Handle? { sharedLock.lock(); defer { sharedLock.unlock() }; return shared }
+    private static var handle: Handle? { sharedLock.withLock { shared } }
 
     /// One text column of the first row the query returns (bound to `key`), through the shared handle; nil when there is no row or no catalog.
     private static func lookup(_ sql: String, _ key: String) -> [String]? {

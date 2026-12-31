@@ -52,19 +52,19 @@ public struct RunLog: Codable, Equatable, Sendable {
 }
 
 /// The run log's one sealed row (`UserDatabase` kind `runLog`).
-public struct RunLogStore {
+public struct RunLogStore: @unchecked Sendable {
     private let database: UserDatabase
     private let keys: KeyProviding
     public init(database: UserDatabase, keys: KeyProviding) { self.database = database; self.keys = keys }
 
     public func save(_ log: RunLog) throws {
-        try database.put(.runLog, try SealedStore.seal(JSONEncoder().encode(log), key: keys.key()))
+        try database.put(.runLog, try SealedStore.sealJSON(log, key: keys.key()))
     }
 
     /// The log, or an empty one when there is none or it cannot be read (a log is never worth stopping the app for).
     public func load() -> RunLog {
-        guard let sealed = (try? database.get(.runLog)) ?? nil, let plain = try? SealedStore.open(sealed, key: keys.key()),
-              let log = try? JSONDecoder().decode(RunLog.self, from: plain) else { return RunLog() }
+        guard let sealed = (try? database.get(.runLog)) ?? nil,
+              let log = try? SealedStore.openJSON(RunLog.self, from: sealed, key: keys.key()) else { return RunLog() }
         return log
     }
 
@@ -78,11 +78,11 @@ public enum RunStep {
     private nonisolated(unsafe) static var current = "", since = Date(), frozen: String?
 
     /// The site's work reached `step`.
-    public static func note(_ step: String) { lock.lock(); current = step; since = Date(); lock.unlock() }
+    public static func note(_ step: String) { lock.withLock { current = step; since = Date() } }
     /// A new site begins.
-    public static func begin() { lock.lock(); current = "starting"; since = Date(); frozen = nil; lock.unlock() }
+    public static func begin() { lock.withLock { current = "starting"; since = Date(); frozen = nil } }
     /// The run gave the site up: what it was doing then, and for how long.
-    static func freeze() { lock.lock(); frozen = "\(current), for \(Int(Date().timeIntervalSince(since))) s"; lock.unlock() }
+    static func freeze() { lock.withLock { frozen = "\(current), for \(Int(Date().timeIntervalSince(since))) s" } }
     /// The step the last given-up site was on, once.
-    public static func takeFrozen() -> String? { lock.lock(); defer { frozen = nil; lock.unlock() }; return frozen }
+    public static func takeFrozen() -> String? { lock.withLock { defer { frozen = nil }; return frozen } }
 }
